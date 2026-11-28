@@ -120,9 +120,11 @@ import ca.cgagnier.wlednativeandroid.service.soundsync.dsp.GainControl
 import ca.cgagnier.wlednativeandroid.service.soundsync.dsp.SoundSyncProcessor
 import ca.cgagnier.wlednativeandroid.service.websocket.DeviceWithState
 import ca.cgagnier.wlednativeandroid.ui.components.DeviceInfoTwoRows
+import ca.cgagnier.wlednativeandroid.ui.components.DeviceInfoTwoRowsStyle
 import ca.cgagnier.wlednativeandroid.ui.components.DevicePickerConfig
 import ca.cgagnier.wlednativeandroid.ui.components.DevicePickerList
 import ca.cgagnier.wlednativeandroid.ui.components.DeviceSelectionMode
+import ca.cgagnier.wlednativeandroid.ui.components.DeviceStatusVisibility
 import ca.cgagnier.wlednativeandroid.ui.components.LocalActiveSoundSyncTargets
 import ca.cgagnier.wlednativeandroid.ui.theme.currentIsDarkTheme
 import ca.cgagnier.wlednativeandroid.ui.theme.holiday.HolidayTopBar
@@ -989,7 +991,10 @@ private fun TargetDevicesSummary(
             DeviceInfoTwoRows(
                 device = device,
                 nameMaxLines = 1,
-                titleStyle = MaterialTheme.typography.titleMedium,
+                style = DeviceInfoTwoRowsStyle(
+                    titleStyle = MaterialTheme.typography.titleMedium,
+                    statusVisibility = DeviceStatusVisibility.WithoutWebsocket,
+                ),
             )
         }
         if (remainingCount > 0) {
@@ -1135,8 +1140,9 @@ private fun SoundSyncDevicePickerBody(
                 .fillMaxWidth()
                 .weight(1f),
             contentPadding = PaddingValues(
-                start = innerPadding.calculateStartPadding(layoutDirection),
-                end = innerPadding.calculateEndPadding(layoutDirection),
+                start = innerPadding.calculateStartPadding(layoutDirection) + 12.dp,
+                top = 8.dp,
+                end = innerPadding.calculateEndPadding(layoutDirection) + 12.dp,
                 bottom = innerPadding.calculateBottomPadding() + 8.dp,
             ),
             config = DevicePickerConfig(
