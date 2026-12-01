@@ -3,7 +3,7 @@
 app_versionCode = "111"
 app_versionName = "8.1.0-beta.2"
 
-agp = "9.5.2"
+agp = "9.5.3"
 activityCompose = "1.13.0"
 composeBom = "2026.11.01"
 coil3 = "3.6.3"
