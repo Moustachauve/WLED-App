@@ -1177,19 +1177,16 @@ private fun SoundSyncDevicePickerTopBar(onDismiss: () -> Unit, onConfirm: () -> 
 
 @Composable
 private fun PickerSelectionCountHeader(selectedCount: Int, modifier: Modifier = Modifier) {
-    Column(modifier = modifier) {
-        Text(
-            text = pluralStringResource(
-                R.plurals.sound_sync_devices_selected,
-                selectedCount,
-                selectedCount,
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-        )
-        HorizontalDivider()
-    }
+    Text(
+        text = pluralStringResource(
+            R.plurals.sound_sync_devices_selected,
+            selectedCount,
+            selectedCount,
+        ),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    )
 }
 
 @Composable
