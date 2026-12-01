@@ -28,7 +28,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ca.cgagnier.wlednativeandroid.R
@@ -46,11 +45,7 @@ sealed interface DeviceSelectionMode {
 }
 
 @Immutable
-data class DevicePickerConfig(
-    val showOfflineDevicesLast: Boolean = true,
-    val showHiddenDevices: Boolean = false,
-    val titleStyle: TextStyle? = null,
-)
+data class DevicePickerConfig(val showOfflineDevicesLast: Boolean = true, val showHiddenDevices: Boolean = false)
 
 @Composable
 fun DevicePickerList(
@@ -77,7 +72,6 @@ fun DevicePickerList(
         return
     }
 
-    val resolvedTitleStyle = config.titleStyle ?: MaterialTheme.typography.titleLarge
     val listModifier = if (selectionMode is DeviceSelectionMode.Single) {
         modifier.selectableGroup()
     } else {
@@ -86,7 +80,7 @@ fun DevicePickerList(
 
     LazyColumn(modifier = listModifier, contentPadding = contentPadding) {
         if (config.showOfflineDevicesLast) {
-            pickerDeviceItems(partitioned.online, selectionMode, currentTime, resolvedTitleStyle)
+            pickerDeviceItems(partitioned.online, selectionMode, currentTime)
             if (partitioned.offline.isNotEmpty()) {
                 item(key = "offline_label", contentType = "section_header") {
                     Text(
@@ -96,10 +90,10 @@ fun DevicePickerList(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     )
                 }
-                pickerDeviceItems(partitioned.offline, selectionMode, currentTime, resolvedTitleStyle)
+                pickerDeviceItems(partitioned.offline, selectionMode, currentTime)
             }
         } else {
-            pickerDeviceItems(partitioned.visible, selectionMode, currentTime, resolvedTitleStyle)
+            pickerDeviceItems(partitioned.visible, selectionMode, currentTime)
         }
     }
 }
@@ -123,7 +117,6 @@ private fun LazyListScope.pickerDeviceItems(
     devices: List<DeviceWithState>,
     selectionMode: DeviceSelectionMode,
     currentTime: Long,
-    titleStyle: TextStyle,
 ) {
     items(
         items = devices,
@@ -134,19 +127,13 @@ private fun LazyListScope.pickerDeviceItems(
             device = device,
             selectionMode = selectionMode,
             currentTime = currentTime,
-            titleStyle = titleStyle,
         )
         HorizontalDivider()
     }
 }
 
 @Composable
-private fun DevicePickerRow(
-    device: DeviceWithState,
-    selectionMode: DeviceSelectionMode,
-    currentTime: Long,
-    titleStyle: TextStyle,
-) {
+private fun DevicePickerRow(device: DeviceWithState, selectionMode: DeviceSelectionMode, currentTime: Long) {
     val isSelected = selectionMode.isSelected(device.device.macAddress)
     val backgroundColor = if (isSelected && selectionMode is DeviceSelectionMode.Single) {
         MaterialTheme.colorScheme.secondaryContainer.copy(alpha = SELECTED_ROW_BACKGROUND_ALPHA)
@@ -171,7 +158,6 @@ private fun DevicePickerRow(
             device = device,
             currentTime = currentTime,
             nameMaxLines = 1,
-            titleStyle = titleStyle,
         )
         if (selectionMode is DeviceSelectionMode.Single && isSelected) {
             Spacer(modifier = Modifier.width(12.dp))

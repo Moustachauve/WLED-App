@@ -182,6 +182,10 @@
         <item quantity="one">et %d autre</item>
         <item quantity="other">et %d autres</item>
     </plurals>
+    <plurals name="sound_sync_devices_selected">
+        <item quantity="one">%d appareil sélectionné</item>
+        <item quantity="other">%d appareils sélectionnés</item>
+    </plurals>
     <string name="sound_sync_start">Démarrer la Synchro Sonore</string>
     <string name="sound_sync_stop">Arrêter la Synchro Sonore</string>
     <string name="sound_sync_running">La synchronisation sonore est active</string>

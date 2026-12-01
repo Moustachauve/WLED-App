@@ -179,6 +179,9 @@
     <plurals name="sound_sync_and_more_devices">
         <item quantity="other">以及另外 %d 个</item>
     </plurals>
+    <plurals name="sound_sync_devices_selected">
+        <item quantity="other">已选择 %d 个设备</item>
+    </plurals>
     <string name="sound_sync_start">开始声音同步</string>
     <string name="sound_sync_stop">停止声音同步</string>
     <string name="sound_sync_running">声音同步正在运行</string>

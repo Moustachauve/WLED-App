@@ -40,12 +40,16 @@ struct DevicePickerSheet: View {
         Set(visibleDevices.map { $0.device.macAddress })
     }
 
+    private var selectedVisibleCount: Int {
+        visibleMacs.intersection(draftSelection).count
+    }
+
     private var allVisibleSelected: Bool {
-        !visibleMacs.isEmpty && visibleMacs.isSubset(of: draftSelection)
+        !visibleMacs.isEmpty && selectedVisibleCount == visibleMacs.count
     }
 
     private var anyVisibleSelected: Bool {
-        !visibleMacs.isDisjoint(with: draftSelection)
+        selectedVisibleCount > 0
     }
 
     var body: some View {
@@ -71,6 +75,23 @@ struct DevicePickerSheet: View {
                             }
                         } else {
                             deviceRows(for: visibleDevices)
+                        }
+                    }
+                    .safeAreaInset(edge: .top, spacing: 0) {
+                        if case .multi = selectionMode {
+                            VStack(spacing: 0) {
+                                Text(
+                                    "\(selectedVisibleCount) devices selected",
+                                    comment: "Count of selected devices shown at the top of the multi-select device picker."
+                                )
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 8)
+                                Divider()
+                            }
+                            .background(.bar)
                         }
                     }
                 }
