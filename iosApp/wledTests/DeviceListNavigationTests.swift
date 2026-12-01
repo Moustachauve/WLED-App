@@ -6,6 +6,7 @@ import UIKit
 
 /// Hosts the real `DeviceListView` in a window so `NavigationSplitView` applies its
 /// sidebar-selection behavior (it resets the detail stack when the selection changes).
+@Suite(.serialized)
 @MainActor
 struct DeviceListNavigationTests {
 
@@ -20,6 +21,7 @@ struct DeviceListNavigationTests {
         func tearDown() {
             observeTask.cancel()
             window.isHidden = true
+            window.rootViewController = nil
         }
     }
 
@@ -47,7 +49,13 @@ struct DeviceListNavigationTests {
 
         let navigation = DeviceListNavigation(selection: selectFirstDevice ? deviceA : nil)
         let host = UIHostingController(
-            rootView: DeviceListView(viewModel: viewModel, navigation: navigation)
+            rootView: DeviceListView(
+                viewModel: viewModel,
+                changelogViewModel: ChangelogViewModel(database: database),
+                database: database,
+                navigation: navigation
+            )
+            .environment(\.renderWebView, false)
         )
         let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         let window = UIWindow(windowScene: scene)
@@ -103,7 +111,7 @@ struct DeviceListNavigationTests {
         in window: UIWindow,
         navigation: DeviceListNavigation
     ) async throws {
-        try await waitUntil(timeout: .seconds(5)) {
+        try await waitUntil {
             guard navigation.selection == device,
                   navigation.detailPath == path,
                   detailStackDepth(window) == depth,
