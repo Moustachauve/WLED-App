@@ -24,16 +24,19 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -45,7 +48,7 @@ import androidx.compose.foundation.text.input.byValue
 import androidx.compose.foundation.text.input.maxLengthTrim
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
@@ -64,10 +67,12 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -82,6 +87,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -96,7 +103,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.app.ActivityCompat
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ca.cgagnier.wlednativeandroid.R
@@ -113,7 +124,7 @@ import ca.cgagnier.wlednativeandroid.ui.components.DevicePickerConfig
 import ca.cgagnier.wlednativeandroid.ui.components.DevicePickerList
 import ca.cgagnier.wlednativeandroid.ui.components.DeviceSelectionMode
 import ca.cgagnier.wlednativeandroid.ui.components.LocalActiveSoundSyncTargets
-import ca.cgagnier.wlednativeandroid.ui.components.blurredDialogProperties
+import ca.cgagnier.wlednativeandroid.ui.theme.currentIsDarkTheme
 import ca.cgagnier.wlednativeandroid.ui.theme.holiday.HolidayTopBar
 import ca.cgagnier.wlednativeandroid.ui.theme.holiday.holidayCardColors
 import ca.cgagnier.wlednativeandroid.ui.theme.holiday.holidayParticles
@@ -127,7 +138,6 @@ private const val CHANNEL_MAX_VALUE = 255f
 private const val BAR_GAP_RATIO = 0.15f
 private const val MAX_PORT_DIGITS = 5
 private const val MAX_DISPLAYED_TARGET_DEVICES = 2
-private const val PICKER_LIST_MAX_HEIGHT_DP = 360
 private const val DISABLED_ALPHA = 0.38f
 
 /**
@@ -1008,46 +1018,106 @@ private fun SoundSyncDevicePickerDialog(
         mutableStateOf(uiState.selectedDeviceMacs)
     }
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        properties = blurredDialogProperties(),
-        title = { Text(stringResource(R.string.sound_sync_select_target_devices)) },
-        text = {
-            SoundSyncDevicePickerBody(
-                uiState = uiState,
-                draftSelection = draftSelection,
-                onSelectionChanged = { draftSelection = it },
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(draftSelection) }) {
-                Text(stringResource(R.string.done))
+        properties = DialogProperties(
+            dismissOnClickOutside = false,
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        SyncDialogSystemBarAppearance()
+        SoundSyncDevicePickerContent(
+            uiState = uiState,
+            draftSelection = draftSelection,
+            onSelectionChanged = { draftSelection = it },
+            onDismiss = onDismiss,
+            onConfirm = { onConfirm(draftSelection) },
+        )
+    }
+}
+
+@Composable
+private fun SyncDialogSystemBarAppearance() {
+    val view = LocalView.current
+    val darkTheme = currentIsDarkTheme()
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = !darkTheme
+            controller.isAppearanceLightNavigationBars = !darkTheme
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                window.isNavigationBarContrastEnforced = false
+            }
+        }
+    }
+}
+
+@Composable
+private fun SoundSyncDevicePickerContent(
+    uiState: SoundSyncUiState,
+    draftSelection: Set<String>,
+    onSelectionChanged: (Set<String>) -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val visibleMacs = remember(uiState.visibleDevices) {
+        uiState.visibleDevices.map { it.device.macAddress }.toSet()
+    }
+    val selectedCount = remember(visibleMacs, draftSelection) {
+        visibleMacs.count { it in draftSelection }
+    }
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        topBar = { SoundSyncDevicePickerTopBar(onDismiss = onDismiss, onConfirm = onConfirm) },
+        bottomBar = {
+            if (visibleMacs.isNotEmpty()) {
+                PickerBottomBar(
+                    allSelected = selectedCount == visibleMacs.size,
+                    anySelected = selectedCount > 0,
+                    onSelectAll = { onSelectionChanged(draftSelection + visibleMacs) },
+                    onDeselectAll = { onSelectionChanged(draftSelection - visibleMacs) },
+                )
             }
         },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
-            }
-        },
-    )
+    ) { innerPadding ->
+        SoundSyncDevicePickerBody(
+            uiState = uiState,
+            draftSelection = draftSelection,
+            selectedCount = selectedCount,
+            innerPadding = innerPadding,
+            onSelectionChanged = onSelectionChanged,
+        )
+    }
 }
 
 @Composable
 private fun SoundSyncDevicePickerBody(
     uiState: SoundSyncUiState,
     draftSelection: Set<String>,
+    selectedCount: Int,
+    innerPadding: PaddingValues,
     onSelectionChanged: (Set<String>) -> Unit,
 ) {
-    val visibleMacs = remember(uiState.visibleDevices) {
-        uiState.visibleDevices.map { it.device.macAddress }.toSet()
-    }
-    Column(modifier = Modifier.fillMaxWidth()) {
-        if (visibleMacs.isNotEmpty()) {
-            PickerBulkSelectionRow(
-                allSelected = visibleMacs.all { it in draftSelection },
-                anySelected = visibleMacs.any { it in draftSelection },
-                onSelectAll = { onSelectionChanged(draftSelection + visibleMacs) },
-                onDeselectAll = { onSelectionChanged(draftSelection - visibleMacs) },
+    val layoutDirection = LocalLayoutDirection.current
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(top = innerPadding.calculateTopPadding())
+            .holidayParticles()
+            .consumeWindowInsets(innerPadding),
+    ) {
+        if (uiState.visibleDevices.isNotEmpty()) {
+            PickerSelectionCountHeader(
+                selectedCount = selectedCount,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = innerPadding.calculateStartPadding(layoutDirection),
+                        end = innerPadding.calculateEndPadding(layoutDirection),
+                    ),
             )
         }
         DevicePickerList(
@@ -1063,32 +1133,93 @@ private fun SoundSyncDevicePickerBody(
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = PICKER_LIST_MAX_HEIGHT_DP.dp),
+                .weight(1f),
+            contentPadding = PaddingValues(
+                start = innerPadding.calculateStartPadding(layoutDirection),
+                end = innerPadding.calculateEndPadding(layoutDirection),
+                bottom = innerPadding.calculateBottomPadding() + 8.dp,
+            ),
             config = DevicePickerConfig(
                 showOfflineDevicesLast = uiState.showOfflineDevicesLast,
                 showHiddenDevices = uiState.showHiddenDevices,
-                titleStyle = MaterialTheme.typography.titleMedium,
             ),
         )
     }
 }
 
 @Composable
-private fun PickerBulkSelectionRow(
+private fun SoundSyncDevicePickerTopBar(onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    HolidayTopBar {
+        TopAppBar(
+            title = {
+                Text(
+                    text = stringResource(R.string.sound_sync_select_target_devices),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            navigationIcon = {
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        painter = painterResource(R.drawable.baseline_close_24),
+                        contentDescription = stringResource(R.string.cancel),
+                    )
+                }
+            },
+            actions = {
+                TextButton(onClick = onConfirm) {
+                    Text(stringResource(R.string.done))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun PickerSelectionCountHeader(selectedCount: Int, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        Text(
+            text = pluralStringResource(
+                R.plurals.sound_sync_devices_selected,
+                selectedCount,
+                selectedCount,
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+        )
+        HorizontalDivider()
+    }
+}
+
+@Composable
+private fun PickerBottomBar(
     allSelected: Boolean,
     anySelected: Boolean,
     onSelectAll: () -> Unit,
     onDeselectAll: () -> Unit,
 ) {
-    Row(
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
     ) {
-        TextButton(onClick = onSelectAll, enabled = !allSelected) {
-            Text(stringResource(R.string.sound_sync_select_all))
-        }
-        TextButton(onClick = onDeselectAll, enabled = anySelected) {
-            Text(stringResource(R.string.sound_sync_deselect_all))
+        Column {
+            HorizontalDivider()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(BottomAppBarDefaults.windowInsets)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = onSelectAll, enabled = !allSelected) {
+                    Text(stringResource(R.string.sound_sync_select_all))
+                }
+                TextButton(onClick = onDeselectAll, enabled = anySelected) {
+                    Text(stringResource(R.string.sound_sync_deselect_all))
+                }
+            }
         }
     }
 }

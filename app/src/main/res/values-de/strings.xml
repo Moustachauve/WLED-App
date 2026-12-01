@@ -182,6 +182,10 @@
         <item quantity="one">und %d weiteres</item>
         <item quantity="other">und %d weitere</item>
     </plurals>
+    <plurals name="sound_sync_devices_selected">
+        <item quantity="one">%d Gerät ausgewählt</item>
+        <item quantity="other">%d Geräte ausgewählt</item>
+    </plurals>
     <string name="sound_sync_start">Sound Sync starten</string>
     <string name="sound_sync_stop">Sound Sync stoppen</string>
     <string name="sound_sync_running">Sound Sync läuft</string>
