@@ -20,18 +20,18 @@ import ca.cgagnier.wlednativeandroid.service.soundsync.SoundSyncService
 import ca.cgagnier.wlednativeandroid.service.soundsync.UdpSoundSyncPacket
 import ca.cgagnier.wlednativeandroid.service.soundsync.dsp.AgcMode
 import ca.cgagnier.wlednativeandroid.service.soundsync.dsp.SoundSyncProcessor
-import ca.cgagnier.wlednativeandroid.service.soundsync.resolveSoundSyncSelectedOnlineDevices
 import ca.cgagnier.wlednativeandroid.service.websocket.DeviceWithState
 import ca.cgagnier.wlednativeandroid.service.websocket.partitionDevices
 import ca.cgagnier.wlednativeandroid.ui.components.ActiveSoundSyncTargets
 import ca.cgagnier.wlednativeandroid.ui.components.resolveActiveSoundSyncTargets
-import co.touchlab.kermit.Logger
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted.Companion.WhileSubscribed
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -45,8 +45,7 @@ class SoundSyncViewModel(
 ) : ViewModel() {
 
     private val hasRecordAudioPermission = MutableStateFlow(soundSyncManager.hasRecordAudioPermission())
-    private val isStarting = MutableStateFlow(false)
-    private var startJob: Job? = null
+    private val isRecheckingConfigs = MutableStateFlow(false)
     val portState = TextFieldState(initialText = UdpSoundSyncPacket.DEFAULT_PORT.toString())
 
     private val deviceSelectionFlow = combine(
@@ -75,7 +74,16 @@ class SoundSyncViewModel(
                 soundSyncManager.setSquelch(preferencesRepository.soundSyncSquelch.first())
                 soundSyncManager.setSendMode(preferencesRepository.soundSyncSendMode.first())
             }
-            launch { soundSyncManager.observeTargetConfigs() }
+            launch {
+                soundSyncManager.state
+                    .map { it.isRunning }
+                    .distinctUntilChanged()
+                    .collectLatest { running ->
+                        if (!running) {
+                            soundSyncManager.observeTargetConfigs()
+                        }
+                    }
+            }
             val initialPort = if (soundSyncManager.state.value.isRunning) {
                 soundSyncManager.state.value.port
             } else {
@@ -101,13 +109,13 @@ class SoundSyncViewModel(
     val uiState: StateFlow<SoundSyncUiState> = combine(
         soundSyncManager.state,
         hasRecordAudioPermission,
-        isStarting,
+        isRecheckingConfigs,
         preferencesRepository.soundSyncPort,
         deviceSelectionFlow,
-    ) { state, hasPermission, starting, savedPort, selection ->
+    ) { state, hasPermission, rechecking, savedPort, selection ->
         SoundSyncUiState(
             isRunning = state.isRunning,
-            isStarting = starting,
+            isRecheckingConfigs = rechecking,
             gain = state.gain,
             effectiveGain = state.effectiveGain,
             agcEnabled = state.agcEnabled,
@@ -147,39 +155,11 @@ class SoundSyncViewModel(
     val latestPacket: StateFlow<UdpSoundSyncPacket> = soundSyncManager.latestPacket
 
     fun start() {
-        val snapshot = uiState.value
-        if (!snapshot.canStart || isStarting.value) return
+        if (!uiState.value.canStart) return
         if (!soundSyncManager.hasRecordAudioPermission()) {
             refreshPermissionState()
             return
         }
-        if (snapshot.sendMode == SoundSyncSendMode.MULTICAST) {
-            launchForegroundService()
-            return
-        }
-        isStarting.value = true
-        startJob = viewModelScope.launch {
-            try {
-                val onlineSelected = resolveSoundSyncSelectedOnlineDevices(
-                    devices = deviceConnectionManager.allDevicesWithState.value,
-                    selectedDeviceMacs = uiState.value.selectedDeviceMacs,
-                    showHiddenDevices = uiState.value.showHiddenDevices,
-                )
-                deviceConfigService.refreshConfigs(
-                    devices = onlineSelected,
-                    maxAgeMs = SoundSyncDeviceConfigService.PRE_START_FRESHNESS_MS,
-                )
-                if (!uiState.value.canStart || !soundSyncManager.hasRecordAudioPermission()) {
-                    return@launch
-                }
-                launchForegroundService()
-            } finally {
-                isStarting.value = false
-            }
-        }
-    }
-
-    private fun launchForegroundService() {
         val effectivePort = portState.text.toString().toValidPortOrNull() ?: uiState.value.port
         if (portState.text.toString() != effectivePort.toString()) {
             portState.setTextAndPlaceCursorAtEnd(effectivePort.toString())
@@ -189,45 +169,30 @@ class SoundSyncViewModel(
             context = context,
             state = current,
         )
-        try {
-            ContextCompat.startForegroundService(context, intent)
-        } catch (e: IllegalStateException) {
-            logger.w(e) { "Could not start SoundSyncService from current app state" }
-        } catch (e: SecurityException) {
-            logger.w(e) { "Missing foreground service permission when starting SoundSyncService" }
-        }
-    }
-
-    fun cancelPendingStart() {
-        startJob?.cancel()
-        startJob = null
-        isStarting.value = false
+        ContextCompat.startForegroundService(context, intent)
     }
 
     fun stop() {
-        cancelPendingStart()
         soundSyncManager.stop()
         context.stopService(Intent(context, SoundSyncService::class.java))
     }
 
     fun refreshTargetConfigs() {
         viewModelScope.launch {
-            val effectiveSendMode = if (soundSyncManager.state.value.isRunning) {
-                soundSyncManager.state.value.sendMode
-            } else {
-                preferencesRepository.soundSyncSendMode.first()
+            soundSyncManager.refreshTargetConfigs()
+        }
+    }
+
+    fun recheckTargetConfigs() {
+        if (!isRecheckingConfigs.compareAndSet(expect = false, update = true)) return
+        viewModelScope.launch {
+            try {
+                soundSyncManager.refreshTargetConfigs(
+                    maxAgeMs = SoundSyncDeviceConfigService.FORCE_REFRESH_MS,
+                )
+            } finally {
+                isRecheckingConfigs.value = false
             }
-            if (effectiveSendMode != SoundSyncSendMode.UNICAST) return@launch
-            val onlineSelected = resolveSoundSyncSelectedOnlineDevices(
-                devices = deviceConnectionManager.allDevicesWithState.value,
-                selectedDeviceMacs = preferencesRepository.soundSyncTargetMacs.first(),
-                showHiddenDevices = preferencesRepository.showHiddenDevices.first(),
-            )
-            if (onlineSelected.isEmpty()) return@launch
-            deviceConfigService.refreshConfigs(
-                devices = onlineSelected,
-                maxAgeMs = SoundSyncDeviceConfigService.PASSIVE_FRESHNESS_MS,
-            )
         }
     }
 
@@ -306,7 +271,6 @@ class SoundSyncViewModel(
     private companion object {
         /** Timeout for WhileSubscribed in milliseconds. */
         const val STATE_FLOW_TIMEOUT_MS = 5000L
-        val logger = Logger.withTag("SoundSyncViewModel")
     }
 }
 
@@ -314,7 +278,7 @@ data class SoundSyncDeviceWarning(val device: DeviceWithState, val issue: SoundS
 
 data class SoundSyncUiState(
     val isRunning: Boolean = false,
-    val isStarting: Boolean = false,
+    val isRecheckingConfigs: Boolean = false,
     val gain: Float = 1.0f,
     val effectiveGain: Float = 1.0f,
     val agcEnabled: Boolean = false,

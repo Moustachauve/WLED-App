@@ -7,19 +7,13 @@ import ca.cgagnier.wlednativeandroid.shared.currentTimeMillis
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 private const val TAG = "SoundSyncDeviceConfig"
 private const val SEND_MODE_BIT = 0x01
@@ -94,78 +88,61 @@ internal fun evaluateSoundSyncDeviceConfig(
 /**
  * Fetches and caches per-device AudioReactive Sound Sync configuration (`/json/cfg`).
  *
- * Results are debounced per device MAC address and invalidated automatically if the device's
- * IP/hostname changes. Concurrent refreshes for the same device share one in-flight HTTP request.
+ * Healthy results are debounced per device MAC address and invalidated automatically if the
+ * device's IP/hostname changes. Results with a readiness issue or fetch error are not cached across
+ * refresh triggers so fixes and transient failures recover immediately.
  */
 class SoundSyncDeviceConfigService(
     private val deviceApiFactory: DeviceApiFactory,
-    coroutineScope: CoroutineScope,
-    ioDispatcher: CoroutineDispatcher,
+    private val ioDispatcher: CoroutineDispatcher,
     private val timeProvider: () -> Long = ::currentTimeMillis,
 ) {
-    private val serviceScope = CoroutineScope(
-        coroutineScope.coroutineContext + SupervisorJob(coroutineScope.coroutineContext[Job]) + ioDispatcher,
-    )
-    private val inFlightMutex = Mutex()
-    private val inFlightByMac = mutableMapOf<String, Deferred<Unit>>()
-
     private val _configs = MutableStateFlow<Map<String, SoundSyncDeviceConfig>>(emptyMap())
     val configs: StateFlow<Map<String, SoundSyncDeviceConfig>> = _configs.asStateFlow()
 
     /**
      * Fetches `/json/cfg` concurrently for any online device in [devices] whose cached entry is
-     * missing, tied to a different address, or older than [maxAgeMs].
+     * missing, has an issue, is tied to a different address, or is older than [maxAgeMs].
      *
-     * Offline devices are skipped. Suspends until all triggered or in-flight checks finish.
+     * Pass [FORCE_REFRESH_MS] (`0L`) to bypass caching and re-fetch every online device. Offline
+     * devices are skipped.
      */
     suspend fun refreshConfigs(devices: List<DeviceWithState>, maxAgeMs: Long = PASSIVE_FRESHNESS_MS) {
-        val onlineTargets = devices
+        val now = timeProvider()
+        val staleTargets = devices
             .asSequence()
             .filter { it.isOnline }
             .distinctBy { it.device.macAddress }
-            .toList()
-        if (onlineTargets.isEmpty()) return
-
-        val pending = onlineTargets.mapNotNull { device ->
-            getOrStartFetch(
-                macAddress = device.device.macAddress,
-                address = device.device.address,
-                maxAgeMs = maxAgeMs,
-            )
-        }
-        pending.awaitAll()
-    }
-
-    fun destroy() {
-        serviceScope.cancel()
-    }
-
-    private suspend fun getOrStartFetch(macAddress: String, address: String, maxAgeMs: Long): Deferred<Unit>? =
-        inFlightMutex.withLock {
-            inFlightByMac[macAddress]?.let { return@withLock it }
-
-            val cached = _configs.value[macAddress]
-            val now = timeProvider()
-            if (cached != null && cached.address == address && now - cached.checkedAtMs < maxAgeMs) {
-                return@withLock null
+            .filter { device ->
+                val cached = _configs.value[device.device.macAddress]
+                val isFresh = maxAgeMs > 0L &&
+                    cached != null &&
+                    cached.issue == null &&
+                    cached.address == device.device.address &&
+                    now - cached.checkedAtMs < maxAgeMs
+                !isFresh
             }
+            .toList()
+        if (staleTargets.isEmpty()) return
 
-            val deferred = serviceScope.async {
-                try {
-                    fetchAndStoreConfig(macAddress = macAddress, address = address)
-                } finally {
-                    inFlightMutex.withLock {
-                        inFlightByMac.remove(macAddress)
+        coroutineScope {
+            staleTargets
+                .map { device ->
+                    async(ioDispatcher) {
+                        fetchAndStoreConfig(
+                            macAddress = device.device.macAddress,
+                            address = device.device.address,
+                        )
                     }
                 }
-            }
-            inFlightByMac[macAddress] = deferred
-            deferred
+                .awaitAll()
         }
+    }
 
     // Network/serialization boundary: any non-cancellation failure maps to CONFIG_UNREACHABLE.
     @Suppress("TooGenericExceptionCaught")
     private suspend fun fetchAndStoreConfig(macAddress: String, address: String) {
+        val startedAtMs = timeProvider()
         val result = try {
             val response = deviceApiFactory
                 .create(address = address, timeout = CONFIG_TIMEOUT_SECONDS)
@@ -180,32 +157,39 @@ class SoundSyncDeviceConfigService(
                 )
             } else {
                 logger.w { "Failed to fetch /json/cfg from $address (HTTP ${response.code})" }
-                unreachableConfig(macAddress = macAddress, address = address, checkedAtMs = checkedAtMs)
+                SoundSyncDeviceConfig(
+                    address = address,
+                    port = UdpSoundSyncPacket.DEFAULT_PORT,
+                    issue = SoundSyncReceiveIssue.CONFIG_UNREACHABLE,
+                    checkedAtMs = checkedAtMs,
+                )
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             logger.w(e) { "Failed to fetch /json/cfg from $address" }
-            unreachableConfig(macAddress = macAddress, address = address, checkedAtMs = timeProvider())
+            SoundSyncDeviceConfig(
+                address = address,
+                port = UdpSoundSyncPacket.DEFAULT_PORT,
+                issue = SoundSyncReceiveIssue.CONFIG_UNREACHABLE,
+                checkedAtMs = timeProvider(),
+            )
         }
 
-        _configs.update { current -> current + (macAddress to result) }
-    }
-
-    private fun unreachableConfig(macAddress: String, address: String, checkedAtMs: Long): SoundSyncDeviceConfig {
-        val previous = _configs.value[macAddress]
-        val preservedPort = previous?.takeIf { it.address == address }?.port ?: UdpSoundSyncPacket.DEFAULT_PORT
-        return SoundSyncDeviceConfig(
-            address = address,
-            port = preservedPort,
-            issue = SoundSyncReceiveIssue.CONFIG_UNREACHABLE,
-            checkedAtMs = checkedAtMs,
-        )
+        _configs.update { current ->
+            val existing = current[macAddress]
+            if (existing != null && existing.checkedAtMs > startedAtMs) {
+                current
+            } else {
+                current + (macAddress to result)
+            }
+        }
     }
 
     companion object {
         const val PASSIVE_FRESHNESS_MS = 60_000L
         const val PRE_START_FRESHNESS_MS = 15_000L
+        const val FORCE_REFRESH_MS = 0L
         const val CONFIG_TIMEOUT_SECONDS = 5L
     }
 }

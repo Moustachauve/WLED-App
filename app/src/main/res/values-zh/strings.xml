@@ -186,6 +186,9 @@
     </plurals>
     <string name="sound_sync_warning_dialog_title">声音同步警告</string>
     <string name="sound_sync_show_issues">查看问题</string>
+    <string name="sound_sync_check_again">重新检查</string>
+    <string name="sound_sync_no_issues_title">未检测到问题</string>
+    <string name="sound_sync_no_issues_message">所有已选择的设备均已准备好接收声音同步。</string>
     <string name="sound_sync_issue_audio_reactive_missing">此设备的固件不包含 AudioReactive。</string>
     <string name="sound_sync_issue_audio_reactive_disabled">此设备的用户模块设置中未启用 AudioReactive。</string>
     <string name="sound_sync_issue_sync_disabled">已启用 AudioReactive，但未启用 UDP 声音同步。</string>

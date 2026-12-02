@@ -565,6 +565,35 @@
         }
       }
     },
+    "All selected devices are ready to receive Sound Sync." : {
+      "comment" : "Subtitle shown in the Sound Sync warnings sheet when all selected devices are ready.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle ausgewählten Geräte sind bereit, Sound Sync zu empfangen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All selected devices are ready to receive Sound Sync."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les appareils sélectionnés sont prêts à recevoir la synchronisation sonore."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有已选择的设备均已准备好接收声音同步。"
+          }
+        }
+      }
+    },
     "and %lld more" : {
       "comment" : "Overflow count when more than two Sound Sync target devices are selected.",
       "localizations" : {
@@ -1127,6 +1156,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更改"
+          }
+        }
+      }
+    },
+    "Check Again" : {
+      "comment" : "Button to re-check Sound Sync device compatibility immediately.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut prüfen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check Again"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifier à nouveau"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新检查"
           }
         }
       }
@@ -2764,6 +2822,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此版本中没有可安装的固件文件"
+          }
+        }
+      }
+    },
+    "No issues detected" : {
+      "comment" : "Heading shown in the Sound Sync warnings sheet when all selected devices are ready.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Probleme gefunden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No issues detected"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun problème détecté"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未检测到问题"
           }
         }
       }

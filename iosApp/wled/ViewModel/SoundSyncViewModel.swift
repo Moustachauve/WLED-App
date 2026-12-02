@@ -23,7 +23,7 @@ final class SoundSyncViewModel {
     // MARK: - Observable Properties
 
     var isRunning: Bool = false
-    var isStarting: Bool = false
+    var isRecheckingConfigs: Bool = false
     var gain: Float = 1.0
     var effectiveGain: Float = 1.0
     var agcEnabled: Bool = false
@@ -87,10 +87,10 @@ final class SoundSyncViewModel {
     private let openSettings: @MainActor () -> Void
     @ObservationIgnored private let partitionCache = DevicePartitionCache()
     @ObservationIgnored private(set) var deviceObservationTask: Task<Void, Never>?
+    @ObservationIgnored private var configRefreshTask: Task<Void, Never>?
     @ObservationIgnored private var gainUpdateTask: Task<Void, Never>?
     @ObservationIgnored private var squelchUpdateTask: Task<Void, Never>?
     @ObservationIgnored private var targetMacsUpdateTask: Task<Void, Never>?
-    @ObservationIgnored private var startGeneration: UInt64 = 0
 
     // MARK: - Initialization
 
@@ -128,7 +128,6 @@ final class SoundSyncViewModel {
             Task { [weak self] in await self?.observeShowOfflineDevicesLast() },
             Task { [weak self] in await self?.observeShowHiddenDevices() },
             Task { [weak self] in await self?.observeDeviceConfigs() },
-            Task { [weak self] in await self?.observeSelectedOnlineDevicesForConfigRefresh() },
             Task { [weak self] in await self?.runOfflineGracePeriodTimer() }
         ]
         defer {
@@ -139,6 +138,32 @@ final class SoundSyncViewModel {
         for await state in stream {
             guard !Task.isCancelled else { break }
             applyState(state)
+        }
+    }
+
+    /// Observes online selected devices and refreshes `/json/cfg` when targets change or reconnect.
+    func observeSelectedOnlineDevicesForConfigRefresh(
+        initialMaxAgeMs: Int64 = SoundSyncDeviceConfigService.Companion.shared.PASSIVE_FRESHNESS_MS
+    ) async {
+        var nextMaxAgeMs = initialMaxAgeMs
+        var refreshTask: Task<Void, Never>?
+        defer { refreshTask?.cancel() }
+
+        for await onlineDevices in deviceConnectionManager.soundSyncSelectedOnlineDevices(
+            selectedDeviceMacs: userPreferencesRepository.soundSyncTargetMacs,
+            showHiddenDevices: userPreferencesRepository.showHiddenDevices
+        ) {
+            guard !Task.isCancelled else { break }
+            refreshTask?.cancel()
+            guard !onlineDevices.isEmpty else { continue }
+            let maxAgeMs = nextMaxAgeMs
+            nextMaxAgeMs = SoundSyncDeviceConfigService.Companion.shared.PASSIVE_FRESHNESS_MS
+            refreshTask = Task { [deviceConfigService] in
+                try? await deviceConfigService.refreshConfigs(
+                    devices: onlineDevices,
+                    maxAgeMs: maxAgeMs
+                )
+            }
         }
     }
 
@@ -166,6 +191,16 @@ final class SoundSyncViewModel {
         deviceConfigs = deviceConfigService.configs.value
     }
 
+    /// Forces an immediate `/json/cfg` refresh for online selected devices, bypassing cache debounce.
+    func recheckTargetConfigs() async {
+        guard !isRecheckingConfigs else { return }
+        isRecheckingConfigs = true
+        defer { isRecheckingConfigs = false }
+        await refreshTargetConfigs(
+            maxAgeMs: SoundSyncDeviceConfigService.Companion.shared.FORCE_REFRESH_MS
+        )
+    }
+
     /// Requests microphone permission (or opens Settings if previously denied) and starts sound sync if granted.
     func start() async {
         refreshPermissionState()
@@ -179,17 +214,7 @@ final class SoundSyncViewModel {
             guard granted else { return }
         }
 
-        guard canStart, !isStarting else { return }
-        isStarting = true
-        startGeneration &+= 1
-        let currentGeneration = startGeneration
-        defer { isStarting = false }
-
-        await refreshTargetConfigs(
-            maxAgeMs: SoundSyncDeviceConfigService.Companion.shared.PRE_START_FRESHNESS_MS
-        )
-
-        guard startGeneration == currentGeneration, !Task.isCancelled, canStart else { return }
+        guard canStart else { return }
 
         let sharedTargets = deviceConnectionManager.currentSoundSyncUnicastTargets(
             selectedDeviceMacs: selectedDeviceMacs,
@@ -215,7 +240,6 @@ final class SoundSyncViewModel {
 
     /// Stops sound sync.
     func stop() async {
-        startGeneration &+= 1
         await soundSyncManager.stop()
         let currentState = await soundSyncManager.getState()
         applyState(currentState)
@@ -414,26 +438,6 @@ private extension SoundSyncViewModel {
         }
     }
 
-    func observeSelectedOnlineDevicesForConfigRefresh() async {
-        var refreshTask: Task<Void, Never>?
-        defer { refreshTask?.cancel() }
-
-        for await onlineDevices in deviceConnectionManager.soundSyncSelectedOnlineDevices(
-            selectedDeviceMacs: userPreferencesRepository.soundSyncTargetMacs,
-            showHiddenDevices: userPreferencesRepository.showHiddenDevices
-        ) {
-            guard !Task.isCancelled else { break }
-            refreshTask?.cancel()
-            guard !onlineDevices.isEmpty else { continue }
-            refreshTask = Task { [deviceConfigService] in
-                try? await deviceConfigService.refreshConfigs(
-                    devices: onlineDevices,
-                    maxAgeMs: SoundSyncDeviceConfigService.Companion.shared.PASSIVE_FRESHNESS_MS
-                )
-            }
-        }
-    }
-
     func syncDevicesWithState(_ sharedDevices: [Shared.DeviceWithState]) {
         partitionCache.sync(sharedDevices)
         updateFilteredDevices()
@@ -502,11 +506,22 @@ private extension SoundSyncViewModel {
                 await self.soundSyncManager.updateTargets(targets)
             }
         }
+        configRefreshTask?.cancel()
+        configRefreshTask = Task { [weak self] in
+            guard let self else { return }
+            await self.targetMacsUpdateTask?.value
+            guard !Task.isCancelled else { return }
+            await self.observeSelectedOnlineDevicesForConfigRefresh(
+                initialMaxAgeMs: SoundSyncDeviceConfigService.Companion.shared.PRE_START_FRESHNESS_MS
+            )
+        }
     }
 
     func stopObservingDevices() {
         deviceObservationTask?.cancel()
         deviceObservationTask = nil
+        configRefreshTask?.cancel()
+        configRefreshTask = nil
     }
 
     static func defaultOpenAppSettings() {
