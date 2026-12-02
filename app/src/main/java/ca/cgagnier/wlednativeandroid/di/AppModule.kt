@@ -138,6 +138,7 @@ val appModule: Module = module {
             context = androidContext(),
             deviceConnectionManager = get(),
             preferencesRepository = get(),
+            deviceConfigService = get(),
             coroutineScope = get(),
             ioDispatcher = get(IO_DISPATCHER),
         )
@@ -193,6 +194,7 @@ val appModule: Module = module {
             soundSyncManager = get(),
             preferencesRepository = get(),
             deviceConnectionManager = get(),
+            deviceConfigService = get(),
         )
     }
     viewModel {

@@ -16,6 +16,10 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -61,6 +65,7 @@ class SoundSyncManager(
     context: Context,
     private val deviceConnectionManager: DeviceConnectionManager,
     private val preferencesRepository: UserPreferencesRepository,
+    private val deviceConfigService: SoundSyncDeviceConfigService,
     coroutineScope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher,
     audioSource: AudioSource? = null,
@@ -89,6 +94,7 @@ class SoundSyncManager(
     @Volatile
     private var udpSender: SoundSyncPacketSender? = null
     private var deviceListJob: Job? = null
+    private var configRefreshJob: Job? = null
     private var audioMonitorJob: Job? = null
 
     fun hasRecordAudioPermission(): Boolean = audioSource.hasPermission()
@@ -245,6 +251,29 @@ class SoundSyncManager(
         udpSender?.setSendMode(mode)
     }
 
+    /**
+     * Observes online selected target devices and delivery mode, refreshing `/json/cfg` within
+     * the passive debounce window whenever targets change or come online in Unicast mode.
+     */
+    suspend fun observeTargetConfigs() {
+        combine(
+            deviceConnectionManager.soundSyncSelectedOnlineDevices(
+                selectedDeviceMacs = preferencesRepository.soundSyncTargetMacs,
+                showHiddenDevices = preferencesRepository.showHiddenDevices,
+            ),
+            _state.map { it.sendMode }.distinctUntilChanged(),
+        ) { onlineDevices, sendMode ->
+            onlineDevices to sendMode
+        }.collectLatest { (onlineDevices, sendMode) ->
+            if (sendMode == SoundSyncSendMode.UNICAST && onlineDevices.isNotEmpty()) {
+                deviceConfigService.refreshConfigs(
+                    devices = onlineDevices,
+                    maxAgeMs = SoundSyncDeviceConfigService.PASSIVE_FRESHNESS_MS,
+                )
+            }
+        }
+    }
+
     @Synchronized
     fun destroy() {
         stop()
@@ -293,12 +322,17 @@ class SoundSyncManager(
     private fun startObservingDevices() {
         deviceListJob?.cancel()
         deviceListJob = managerScope.launch {
-            deviceConnectionManager.soundSyncUnicastAddresses(
+            deviceConnectionManager.soundSyncUnicastTargets(
                 selectedDeviceMacs = preferencesRepository.soundSyncTargetMacs,
                 showHiddenDevices = preferencesRepository.showHiddenDevices,
-            ).collect { addresses ->
-                udpSender?.updateUnicastAddresses(addresses)
+                deviceConfigs = deviceConfigService.configs,
+            ).collect { targets ->
+                udpSender?.updateUnicastTargets(targets)
             }
+        }
+        configRefreshJob?.cancel()
+        configRefreshJob = managerScope.launch {
+            observeTargetConfigs()
         }
     }
 
@@ -307,6 +341,8 @@ class SoundSyncManager(
         audioMonitorJob = null
         deviceListJob?.cancel()
         deviceListJob = null
+        configRefreshJob?.cancel()
+        configRefreshJob = null
         udpSender?.close()
         udpSender = null
     }

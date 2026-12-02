@@ -161,7 +161,7 @@
     <string name="sound_sync_squelch_increase">Augmenter le seuil de bruit</string>
     <string name="sound_sync_squelch_description">Ignore le bruit de fond sous ce seuil lorsqu\'aucune musique ne joue.</string>
     <string name="sound_sync_port">Port UDP</string>
-    <string name="sound_sync_port_description">Port UDP utilisé pour envoyer les données audio. Doit correspondre au port défini dans les paramètres de synchronisation audio de vos appareils WLED (par défaut : 11988).</string>
+    <string name="sound_sync_port_description">Port UDP utilisé pour les données audio multicast. Doit correspondre au port défini dans les paramètres de synchronisation audio de vos appareils WLED (par défaut : 11988).</string>
     <string name="sound_sync_port_error">Entrez un port valide entre 1 et 65535</string>
     <string name="sound_sync_send_mode">Mode de transmission</string>
     <string name="sound_sync_send_mode_unicast">Unicast</string>
@@ -185,6 +185,18 @@
         <item quantity="one">%d appareil sélectionné</item>
         <item quantity="other">%d appareils sélectionnés</item>
     </plurals>
+    <plurals name="sound_sync_devices_cant_receive_warning">
+        <item quantity="one">%d appareil ne peut pas recevoir la synchronisation sonore</item>
+        <item quantity="other">%d appareils ne peuvent pas recevoir la synchronisation sonore</item>
+    </plurals>
+    <string name="sound_sync_warning_dialog_title">Avertissements de synchronisation sonore</string>
+    <string name="sound_sync_show_issues">Voir les problèmes</string>
+    <string name="sound_sync_issue_audio_reactive_missing">Le micrologiciel de cet appareil n\'inclut pas AudioReactive.</string>
+    <string name="sound_sync_issue_audio_reactive_disabled">AudioReactive est désactivé dans les paramètres usermod de cet appareil.</string>
+    <string name="sound_sync_issue_sync_disabled">AudioReactive est activé, mais la synchronisation sonore UDP est désactivée.</string>
+    <string name="sound_sync_issue_sync_send_mode">La synchronisation sonore UDP est en mode Envoi au lieu du mode Réception.</string>
+    <string name="sound_sync_issue_invalid_port">Aucun port UDP de synchronisation sonore valide n\'est configuré sur cet appareil.</string>
+    <string name="sound_sync_issue_config_unreachable">Impossible de lire les paramètres AudioReactive de cet appareil. La synchronisation sonore utilisera le port par défaut (11988).</string>
     <string name="sound_sync_start">Démarrer la Synchro Sonore</string>
     <string name="sound_sync_stop">Arrêter la Synchro Sonore</string>
     <string name="sound_sync_running">La synchronisation sonore est active</string>

@@ -1,6 +1,8 @@
 package ca.cgagnier.wlednativeandroid.ui.soundsync
 
 import ca.cgagnier.wlednativeandroid.model.Device
+import ca.cgagnier.wlednativeandroid.service.soundsync.SoundSyncDeviceConfig
+import ca.cgagnier.wlednativeandroid.service.soundsync.SoundSyncReceiveIssue
 import ca.cgagnier.wlednativeandroid.service.soundsync.SoundSyncSendMode
 import ca.cgagnier.wlednativeandroid.service.soundsync.UdpSoundSyncPacket
 import ca.cgagnier.wlednativeandroid.service.soundsync.dsp.AgcMode
@@ -123,6 +125,47 @@ class SoundSyncUiStateTest {
         assertEquals(
             ActiveSoundSyncTargets.Selected(macAddresses = setOf("01"), includeHidden = true),
             unicast.activeSoundSyncTargets,
+        )
+    }
+
+    @Test
+    fun incompatibleSelectedDevices_includesOnlyOnlineSelectedDevicesWithIssuesInUnicastMode() {
+        val onlineBroken = DeviceWithState(
+            device = Device(macAddress = "01", address = "10.0.0.1", originalName = "Desk"),
+            websocketStatus = WebsocketStatus.CONNECTED,
+        )
+        val onlineHealthy = DeviceWithState(
+            device = Device(macAddress = "02", address = "10.0.0.2", originalName = "Shelf"),
+            websocketStatus = WebsocketStatus.CONNECTED,
+        )
+        val offlineBroken = DeviceWithState(
+            device = Device(macAddress = "03", address = "10.0.0.3", originalName = "Garage"),
+            websocketStatus = WebsocketStatus.DISCONNECTED,
+        )
+        val onlineUnselected = DeviceWithState(
+            device = Device(macAddress = "04", address = "10.0.0.4", originalName = "Porch"),
+            websocketStatus = WebsocketStatus.CONNECTED,
+        )
+        val configs = mapOf(
+            "01" to SoundSyncDeviceConfig(address = "10.0.0.1", issue = SoundSyncReceiveIssue.SYNC_DISABLED),
+            "02" to SoundSyncDeviceConfig(address = "10.0.0.2", issue = null),
+            "03" to SoundSyncDeviceConfig(address = "10.0.0.3", issue = SoundSyncReceiveIssue.AUDIO_REACTIVE_DISABLED),
+            "04" to SoundSyncDeviceConfig(address = "10.0.0.4", issue = SoundSyncReceiveIssue.CONFIG_UNREACHABLE),
+        )
+        val unicastState = SoundSyncUiState(
+            sendMode = SoundSyncSendMode.UNICAST,
+            allDevices = listOf(onlineBroken, onlineHealthy, offlineBroken, onlineUnselected),
+            selectedDeviceMacs = setOf("01", "02", "03"),
+            deviceConfigs = configs,
+        )
+
+        assertEquals(
+            listOf(SoundSyncDeviceWarning(device = onlineBroken, issue = SoundSyncReceiveIssue.SYNC_DISABLED)),
+            unicastState.incompatibleSelectedDevices,
+        )
+        assertEquals(
+            emptyList(),
+            unicastState.copy(sendMode = SoundSyncSendMode.MULTICAST).incompatibleSelectedDevices,
         )
     }
 }

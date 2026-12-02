@@ -4,46 +4,31 @@ import Observation
 import Shared
 import UIKit
 
+struct SoundSyncDeviceWarning: Identifiable, Equatable {
+    let device: DeviceWithState
+    let issue: SoundSyncReceiveIssue
+
+    var id: String { device.id }
+}
+
 /// View model for the Sound Sync screen.
 ///
 /// Bridges the `SoundSyncManager` actor to SwiftUI, persists user preferences
 /// via the shared `UserPreferencesRepository`, and observes the device list
-/// for unicast UDP targets.
+/// and per-device AudioReactive configs for unicast UDP targets.
 @MainActor
 @Observable
 final class SoundSyncViewModel {
 
     // MARK: - Observable Properties
 
-    private static let maxPortDigits = 5
-
     var isRunning: Bool = false
+    var isStarting: Bool = false
     var gain: Float = 1.0
     var effectiveGain: Float = 1.0
     var agcEnabled: Bool = false
     var agcMode: AgcMode = .normal
     var squelch: Int32 = SoundSyncProcessor.Companion.shared.DEFAULT_SQUELCH
-    var port: Int32 = UdpSoundSyncPacket.Companion.shared.DEFAULT_PORT {
-        didSet {
-            let text = String(port)
-            if portText != text {
-                portText = text
-            }
-        }
-    }
-    var portText: String = String(UdpSoundSyncPacket.Companion.shared.DEFAULT_PORT) {
-        didSet {
-            let digitsOnly = String(portText.filter(\.isNumber).prefix(Self.maxPortDigits))
-            if portText != digitsOnly {
-                portText = digitsOnly
-                return
-            }
-            guard portText != oldValue else { return }
-            if let parsed = parsedValidPort, port != parsed {
-                setPort(parsed)
-            }
-        }
-    }
     var fftChannels: [UInt8] = Array(repeating: 0, count: Int(UdpSoundSyncPacket.Companion.shared.FFT_CHANNEL_COUNT))
     var sampleLevel: Float = 0
     var isPeak: Bool = false
@@ -56,13 +41,10 @@ final class SoundSyncViewModel {
     var selectedDeviceMacs: Set<String> = []
     var showOfflineDevicesLast: Bool = true
     var showHiddenDevices: Bool = false
+    var deviceConfigs: [String: SoundSyncDeviceConfig] = [:]
 
     var displayedGain: Float {
         (isRunning && agcEnabled) ? effectiveGain : gain
-    }
-
-    var isPortValid: Bool {
-        parsedValidPort != nil
     }
 
     var isPermissionDenied: Bool {
@@ -72,6 +54,16 @@ final class SoundSyncViewModel {
     var selectedDevices: [DeviceWithState] {
         let ordered = showOfflineDevicesLast ? (onlineDevices + offlineDevices) : visibleDevices
         return ordered.filter { selectedDeviceMacs.contains($0.device.macAddress) }
+    }
+
+    var incompatibleSelectedDevices: [SoundSyncDeviceWarning] {
+        selectedDevices.compactMap { device in
+            guard device.isOnline,
+                  let issue = deviceConfigs[device.device.macAddress]?.issue else {
+                return nil
+            }
+            return SoundSyncDeviceWarning(device: device, issue: issue)
+        }
     }
 
     var canStart: Bool {
@@ -86,26 +78,19 @@ final class SoundSyncViewModel {
         )
     }
 
-    private var parsedValidPort: Int32? {
-        guard let parsed = Int32(portText),
-              UdpSoundSyncPacket.Companion.shared.isValidPort(port: parsed) else {
-            return nil
-        }
-        return parsed
-    }
-
     // MARK: - Private Properties
 
     private let soundSyncManager: any SoundSyncManaging
     private let userPreferencesRepository: UserPreferencesRepository
     private let deviceConnectionManager: DeviceConnectionManager
+    private let deviceConfigService: SoundSyncDeviceConfigService
     private let openSettings: @MainActor () -> Void
     @ObservationIgnored private let partitionCache = DevicePartitionCache()
     @ObservationIgnored private(set) var deviceObservationTask: Task<Void, Never>?
     @ObservationIgnored private var gainUpdateTask: Task<Void, Never>?
     @ObservationIgnored private var squelchUpdateTask: Task<Void, Never>?
-    @ObservationIgnored private var portUpdateTask: Task<Void, Never>?
     @ObservationIgnored private var targetMacsUpdateTask: Task<Void, Never>?
+    @ObservationIgnored private var startGeneration: UInt64 = 0
 
     // MARK: - Initialization
 
@@ -113,13 +98,16 @@ final class SoundSyncViewModel {
         soundSyncManager: any SoundSyncManaging = SoundSyncManager.shared,
         userPreferencesRepository: UserPreferencesRepository,
         deviceConnectionManager: DeviceConnectionManager,
+        deviceConfigService: SoundSyncDeviceConfigService,
         openSettings: @escaping @MainActor () -> Void = SoundSyncViewModel.defaultOpenAppSettings
     ) {
         self.soundSyncManager = soundSyncManager
         self.userPreferencesRepository = userPreferencesRepository
         self.deviceConnectionManager = deviceConnectionManager
+        self.deviceConfigService = deviceConfigService
         self.openSettings = openSettings
         self.recordPermission = soundSyncManager.recordPermissionStatus()
+        self.deviceConfigs = deviceConfigService.configs.value
         syncDevicesWithState(deviceConnectionManager.allDevicesWithState.value)
     }
 
@@ -139,6 +127,8 @@ final class SoundSyncViewModel {
             Task { [weak self] in await self?.observeTargetMacs() },
             Task { [weak self] in await self?.observeShowOfflineDevicesLast() },
             Task { [weak self] in await self?.observeShowHiddenDevices() },
+            Task { [weak self] in await self?.observeDeviceConfigs() },
+            Task { [weak self] in await self?.observeSelectedOnlineDevicesForConfigRefresh() },
             Task { [weak self] in await self?.runOfflineGracePeriodTimer() }
         ]
         defer {
@@ -159,6 +149,23 @@ final class SoundSyncViewModel {
         recordPermission = soundSyncManager.recordPermissionStatus()
     }
 
+    /// Refreshes cached `/json/cfg` entries for currently online selected devices using the given debounce window.
+    func refreshTargetConfigs(
+        maxAgeMs: Int64 = SoundSyncDeviceConfigService.Companion.shared.PASSIVE_FRESHNESS_MS
+    ) async {
+        let onlineSelected = SoundSyncTargetsKt.resolveSoundSyncSelectedOnlineDevices(
+            devices: deviceConnectionManager.allDevicesWithState.value,
+            selectedDeviceMacs: selectedDeviceMacs,
+            showHiddenDevices: showHiddenDevices
+        )
+        guard !onlineSelected.isEmpty else { return }
+        try? await deviceConfigService.refreshConfigs(
+            devices: onlineSelected,
+            maxAgeMs: maxAgeMs
+        )
+        deviceConfigs = deviceConfigService.configs.value
+    }
+
     /// Requests microphone permission (or opens Settings if previously denied) and starts sound sync if granted.
     func start() async {
         refreshPermissionState()
@@ -172,24 +179,31 @@ final class SoundSyncViewModel {
             guard granted else { return }
         }
 
-        guard canStart else { return }
+        guard canStart, !isStarting else { return }
+        isStarting = true
+        startGeneration &+= 1
+        let currentGeneration = startGeneration
+        defer { isStarting = false }
 
-        let addresses = deviceConnectionManager.currentSoundSyncUnicastAddresses(
-            selectedDeviceMacs: selectedDeviceMacs,
-            showHiddenDevices: showHiddenDevices
+        await refreshTargetConfigs(
+            maxAgeMs: SoundSyncDeviceConfigService.Companion.shared.PRE_START_FRESHNESS_MS
         )
-        // Reset any invalid or incomplete text entry back to the last valid port before starting.
-        if portText != String(port) {
-            portText = String(port)
-        }
+
+        guard startGeneration == currentGeneration, !Task.isCancelled, canStart else { return }
+
+        let sharedTargets = deviceConnectionManager.currentSoundSyncUnicastTargets(
+            selectedDeviceMacs: selectedDeviceMacs,
+            showHiddenDevices: showHiddenDevices,
+            deviceConfigs: deviceConfigService.configs.value
+        )
+        let targets = sharedTargets.compactMap(SoundSyncTarget.init(from:))
         let started = await soundSyncManager.start(
             SoundSyncStartConfig(
                 gain: gain,
                 agcEnabled: agcEnabled,
                 agcMode: agcMode,
                 squelch: squelch,
-                port: port,
-                deviceAddresses: addresses
+                targets: targets
             )
         )
         let currentState = await soundSyncManager.getState()
@@ -201,6 +215,7 @@ final class SoundSyncViewModel {
 
     /// Stops sound sync.
     func stop() async {
+        startGeneration &+= 1
         await soundSyncManager.stop()
         let currentState = await soundSyncManager.getState()
         applyState(currentState)
@@ -269,15 +284,6 @@ final class SoundSyncViewModel {
         saveSquelch()
     }
 
-    /// Updates the UDP port and persists the preference.
-    func setPort(_ newPort: Int32) {
-        port = newPort
-        portUpdateTask?.cancel()
-        portUpdateTask = Task { [userPreferencesRepository] in
-            try? await userPreferencesRepository.updateSoundSyncPort(port: newPort)
-        }
-    }
-
     /// Updates the selected Sound Sync target MAC addresses and persists the preference.
     func setSelectedDeviceMacs(_ macAddresses: Set<String>) {
         selectedDeviceMacs = macAddresses
@@ -311,9 +317,6 @@ private extension SoundSyncViewModel {
         }
         if squelch != state.squelch {
             squelch = state.squelch
-        }
-        if port != state.port {
-            port = state.port
         }
     }
 
@@ -349,13 +352,6 @@ private extension SoundSyncViewModel {
             squelch = resolvedSquelch
         }
         await soundSyncManager.setSquelch(resolvedSquelch)
-
-        let resolvedPort = await userPreferencesRepository.soundSyncPort.firstValue()?.int32Value
-            ?? initialState.port
-        guard !Task.isCancelled else { return }
-        if port != resolvedPort {
-            port = resolvedPort
-        }
     }
 
     func loadInitialDeviceSelectionPreferences() async {
@@ -407,6 +403,33 @@ private extension SoundSyncViewModel {
             if showHiddenDevices != boolVal {
                 showHiddenDevices = boolVal
                 updateFilteredDevices()
+            }
+        }
+    }
+
+    func observeDeviceConfigs() async {
+        for await configs in deviceConfigService.configs {
+            guard !Task.isCancelled else { break }
+            deviceConfigs = configs
+        }
+    }
+
+    func observeSelectedOnlineDevicesForConfigRefresh() async {
+        var refreshTask: Task<Void, Never>?
+        defer { refreshTask?.cancel() }
+
+        for await onlineDevices in deviceConnectionManager.soundSyncSelectedOnlineDevices(
+            selectedDeviceMacs: userPreferencesRepository.soundSyncTargetMacs,
+            showHiddenDevices: userPreferencesRepository.showHiddenDevices
+        ) {
+            guard !Task.isCancelled else { break }
+            refreshTask?.cancel()
+            guard !onlineDevices.isEmpty else { continue }
+            refreshTask = Task { [deviceConfigService] in
+                try? await deviceConfigService.refreshConfigs(
+                    devices: onlineDevices,
+                    maxAgeMs: SoundSyncDeviceConfigService.Companion.shared.PASSIVE_FRESHNESS_MS
+                )
             }
         }
     }
@@ -469,12 +492,14 @@ private extension SoundSyncViewModel {
             // Wait for any in-flight target MAC save so observation doesn't briefly push previously saved targets.
             await self.targetMacsUpdateTask?.value
             guard !Task.isCancelled else { return }
-            for await addresses in self.deviceConnectionManager.soundSyncUnicastAddresses(
+            for await sharedTargets in self.deviceConnectionManager.soundSyncUnicastTargets(
                 selectedDeviceMacs: self.userPreferencesRepository.soundSyncTargetMacs,
-                showHiddenDevices: self.userPreferencesRepository.showHiddenDevices
+                showHiddenDevices: self.userPreferencesRepository.showHiddenDevices,
+                deviceConfigs: self.deviceConfigService.configs
             ) {
                 guard !Task.isCancelled else { break }
-                await self.soundSyncManager.updateDeviceAddresses(addresses)
+                let targets = sharedTargets.compactMap(SoundSyncTarget.init(from:))
+                await self.soundSyncManager.updateTargets(targets)
             }
         }
     }

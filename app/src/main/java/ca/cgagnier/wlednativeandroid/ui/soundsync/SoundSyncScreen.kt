@@ -20,10 +20,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,6 +37,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -48,6 +51,7 @@ import androidx.compose.foundation.text.input.byValue
 import androidx.compose.foundation.text.input.maxLengthTrim
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonGroupDefaults
@@ -113,6 +117,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ca.cgagnier.wlednativeandroid.R
 import ca.cgagnier.wlednativeandroid.service.soundsync.SoundSyncError
 import ca.cgagnier.wlednativeandroid.service.soundsync.SoundSyncIconVisualizer
+import ca.cgagnier.wlednativeandroid.service.soundsync.SoundSyncReceiveIssue
 import ca.cgagnier.wlednativeandroid.service.soundsync.SoundSyncSendMode
 import ca.cgagnier.wlednativeandroid.service.soundsync.UdpSoundSyncPacket
 import ca.cgagnier.wlednativeandroid.service.soundsync.dsp.AgcMode
@@ -126,6 +131,8 @@ import ca.cgagnier.wlednativeandroid.ui.components.DevicePickerList
 import ca.cgagnier.wlednativeandroid.ui.components.DeviceSelectionMode
 import ca.cgagnier.wlednativeandroid.ui.components.DeviceStatusVisibility
 import ca.cgagnier.wlednativeandroid.ui.components.LocalActiveSoundSyncTargets
+import ca.cgagnier.wlednativeandroid.ui.components.blurredDialogProperties
+import ca.cgagnier.wlednativeandroid.ui.components.deviceName
 import ca.cgagnier.wlednativeandroid.ui.theme.currentIsDarkTheme
 import ca.cgagnier.wlednativeandroid.ui.theme.holiday.HolidayTopBar
 import ca.cgagnier.wlednativeandroid.ui.theme.holiday.holidayCardColors
@@ -142,6 +149,7 @@ private const val BAR_GAP_RATIO = 0.15f
 private const val MAX_PORT_DIGITS = 5
 private const val MAX_DISPLAYED_TARGET_DEVICES = 2
 private const val DISABLED_ALPHA = 0.38f
+private const val WARNING_SUBTITLE_ALPHA = 0.8f
 
 /**
  * Callbacks invoked from [SoundSyncContent]. Grouped so [SoundSyncContent] stays stateless and
@@ -186,7 +194,10 @@ fun SoundSyncScreen(navigateUp: () -> Unit, viewModel: SoundSyncViewModel = koin
 
     LifecycleResumeEffect(Unit) {
         viewModel.refreshPermissionState()
-        onPauseOrDispose { }
+        viewModel.refreshTargetConfigs()
+        onPauseOrDispose {
+            viewModel.cancelPendingStart()
+        }
     }
 
     if (uiState.hasRecordAudioPermission && permanentlyDenied) {
@@ -313,6 +324,11 @@ fun SoundSyncContent(
     }
 }
 
+private enum class SoundSyncDialog {
+    DEVICE_PICKER,
+    WARNINGS,
+}
+
 @Composable
 private fun SoundSyncScrollBody(
     uiState: SoundSyncUiState,
@@ -321,18 +337,17 @@ private fun SoundSyncScrollBody(
     latestPacketFlow: StateFlow<UdpSoundSyncPacket>,
     actions: SoundSyncActions,
 ) {
-    var showDevicePicker by rememberSaveable { mutableStateOf(false) }
+    var activeDialog by rememberSaveable { mutableStateOf<SoundSyncDialog?>(null) }
 
-    if (showDevicePicker) {
-        SoundSyncDevicePickerDialog(
-            uiState = uiState,
-            onDismiss = { showDevicePicker = false },
-            onConfirm = { selected ->
-                actions.onSelectedDevicesChanged(selected)
-                showDevicePicker = false
-            },
-        )
-    }
+    SoundSyncDialogs(
+        activeDialog = activeDialog,
+        uiState = uiState,
+        onDismiss = { activeDialog = null },
+        onConfirmDevicePicker = { selected ->
+            actions.onSelectedDevicesChanged(selected)
+            activeDialog = null
+        },
+    )
 
     Column(
         modifier = Modifier
@@ -345,8 +360,15 @@ private fun SoundSyncScrollBody(
                 sendMode = uiState.sendMode,
                 selectedDevices = uiState.selectedDevices,
                 hasVisibleDevices = uiState.visibleDevices.isNotEmpty(),
-                onOpenPicker = { showDevicePicker = true },
+                onOpenPicker = { activeDialog = SoundSyncDialog.DEVICE_PICKER },
             )
+            if (uiState.incompatibleSelectedDevices.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                SoundSyncWarningsBanner(
+                    count = uiState.incompatibleSelectedDevices.size,
+                    onClick = { activeDialog = SoundSyncDialog.WARNINGS },
+                )
+            }
             Spacer(modifier = Modifier.height(16.dp))
             StartStopControls(
                 uiState = uiState,
@@ -367,6 +389,33 @@ private fun SoundSyncScrollBody(
             onSendModeChanged = actions.onSendModeChanged,
             onPortFocusLost = actions.onPortFocusLost,
         )
+    }
+}
+
+@Composable
+private fun SoundSyncDialogs(
+    activeDialog: SoundSyncDialog?,
+    uiState: SoundSyncUiState,
+    onDismiss: () -> Unit,
+    onConfirmDevicePicker: (Set<String>) -> Unit,
+) {
+    when (activeDialog) {
+        SoundSyncDialog.DEVICE_PICKER -> SoundSyncDevicePickerDialog(
+            uiState = uiState,
+            onDismiss = onDismiss,
+            onConfirm = onConfirmDevicePicker,
+        )
+
+        SoundSyncDialog.WARNINGS -> if (uiState.incompatibleSelectedDevices.isEmpty()) {
+            SideEffect(onDismiss)
+        } else {
+            SoundSyncWarningsDialog(
+                warnings = uiState.incompatibleSelectedDevices,
+                onDismiss = onDismiss,
+            )
+        }
+
+        null -> Unit
     }
 }
 
@@ -702,12 +751,14 @@ private fun NetworkCard(
             sendMode = sendMode,
             onSendModeChanged = onSendModeChanged,
         )
-        SectionDivider()
-        PortSection(
-            portState = portState,
-            isRunning = isRunning,
-            onPortFocusLost = onPortFocusLost,
-        )
+        if (sendMode == SoundSyncSendMode.MULTICAST) {
+            SectionDivider()
+            PortSection(
+                portState = portState,
+                isRunning = isRunning,
+                onPortFocusLost = onPortFocusLost,
+            )
+        }
     }
 }
 
@@ -1063,6 +1114,103 @@ private fun SyncDialogSystemBarAppearance() {
 }
 
 @Composable
+private fun SoundSyncWarningsBanner(count: Int, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        color = MaterialTheme.colorScheme.tertiaryContainer,
+        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Image(
+                painter = painterResource(R.drawable.akemi_500_sad_cat),
+                contentDescription = null,
+                modifier = Modifier.size(36.dp),
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = pluralStringResource(
+                        R.plurals.sound_sync_devices_cant_receive_warning,
+                        count,
+                        count,
+                    ),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Text(
+                    text = stringResource(R.string.sound_sync_show_issues),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = WARNING_SUBTITLE_ALPHA),
+                )
+            }
+            Icon(
+                painter = painterResource(R.drawable.baseline_chevron_right_24),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SoundSyncWarningsDialog(warnings: List<SoundSyncDeviceWarning>, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        properties = blurredDialogProperties(),
+        icon = {
+            Image(
+                painter = painterResource(R.drawable.akemi_500_sad_cat),
+                contentDescription = null,
+                modifier = Modifier.size(40.dp),
+            )
+        },
+        title = { Text(stringResource(R.string.sound_sync_warning_dialog_title)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                warnings.forEach { warning ->
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = deviceName(warning.device.device),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Text(
+                            text = stringResource(warning.issue.messageResId()),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.done))
+            }
+        },
+    )
+}
+
+private fun SoundSyncReceiveIssue.messageResId(): Int = when (this) {
+    SoundSyncReceiveIssue.AUDIO_REACTIVE_MISSING -> R.string.sound_sync_issue_audio_reactive_missing
+    SoundSyncReceiveIssue.AUDIO_REACTIVE_DISABLED -> R.string.sound_sync_issue_audio_reactive_disabled
+    SoundSyncReceiveIssue.SYNC_DISABLED -> R.string.sound_sync_issue_sync_disabled
+    SoundSyncReceiveIssue.SYNC_SEND_MODE -> R.string.sound_sync_issue_sync_send_mode
+    SoundSyncReceiveIssue.INVALID_PORT -> R.string.sound_sync_issue_invalid_port
+    SoundSyncReceiveIssue.CONFIG_UNREACHABLE -> R.string.sound_sync_issue_config_unreachable
+}
+
+@Composable
 private fun SoundSyncDevicePickerContent(
     uiState: SoundSyncUiState,
     draftSelection: Set<String>,
@@ -1070,31 +1218,14 @@ private fun SoundSyncDevicePickerContent(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    val visibleMacs = remember(uiState.visibleDevices) {
-        uiState.visibleDevices.map { it.device.macAddress }.toSet()
-    }
-    val selectedCount = remember(visibleMacs, draftSelection) {
-        visibleMacs.count { it in draftSelection }
-    }
-
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        topBar = { SoundSyncDevicePickerTopBar(onDismiss = onDismiss, onConfirm = onConfirm) },
-        bottomBar = {
-            if (visibleMacs.isNotEmpty()) {
-                PickerBottomBar(
-                    allSelected = selectedCount == visibleMacs.size,
-                    anySelected = selectedCount > 0,
-                    onSelectAll = { onSelectionChanged(draftSelection + visibleMacs) },
-                    onDeselectAll = { onSelectionChanged(draftSelection - visibleMacs) },
-                )
-            }
-        },
+        topBar = { SoundSyncDevicePickerTopBar(onDismiss = onDismiss) },
+        bottomBar = { PickerBottomBar(onCancel = onDismiss, onConfirm = onConfirm) },
     ) { innerPadding ->
         SoundSyncDevicePickerBody(
             uiState = uiState,
             draftSelection = draftSelection,
-            selectedCount = selectedCount,
             innerPadding = innerPadding,
             onSelectionChanged = onSelectionChanged,
         )
@@ -1105,11 +1236,17 @@ private fun SoundSyncDevicePickerContent(
 private fun SoundSyncDevicePickerBody(
     uiState: SoundSyncUiState,
     draftSelection: Set<String>,
-    selectedCount: Int,
     innerPadding: PaddingValues,
     onSelectionChanged: (Set<String>) -> Unit,
 ) {
+    val visibleMacs = remember(uiState.visibleDevices) {
+        uiState.visibleDevices.map { it.device.macAddress }.toSet()
+    }
+    val selectedCount = remember(visibleMacs, draftSelection) {
+        visibleMacs.count { it in draftSelection }
+    }
     val layoutDirection = LocalLayoutDirection.current
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1117,9 +1254,12 @@ private fun SoundSyncDevicePickerBody(
             .holidayParticles()
             .consumeWindowInsets(innerPadding),
     ) {
-        if (uiState.visibleDevices.isNotEmpty()) {
-            PickerSelectionCountHeader(
+        if (visibleMacs.isNotEmpty()) {
+            PickerSelectionHeader(
                 selectedCount = selectedCount,
+                totalVisibleCount = visibleMacs.size,
+                onSelectAll = { onSelectionChanged(draftSelection + visibleMacs) },
+                onDeselectAll = { onSelectionChanged(draftSelection - visibleMacs) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(
@@ -1157,7 +1297,7 @@ private fun SoundSyncDevicePickerBody(
 }
 
 @Composable
-private fun SoundSyncDevicePickerTopBar(onDismiss: () -> Unit, onConfirm: () -> Unit) {
+private fun SoundSyncDevicePickerTopBar(onDismiss: () -> Unit) {
     HolidayTopBar {
         TopAppBar(
             title = {
@@ -1175,36 +1315,46 @@ private fun SoundSyncDevicePickerTopBar(onDismiss: () -> Unit, onConfirm: () -> 
                     )
                 }
             },
-            actions = {
-                TextButton(onClick = onConfirm) {
-                    Text(stringResource(R.string.done))
-                }
-            },
         )
     }
 }
 
 @Composable
-private fun PickerSelectionCountHeader(selectedCount: Int, modifier: Modifier = Modifier) {
-    Text(
-        text = pluralStringResource(
-            R.plurals.sound_sync_devices_selected,
-            selectedCount,
-            selectedCount,
-        ),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-    )
+private fun PickerSelectionHeader(
+    selectedCount: Int,
+    totalVisibleCount: Int,
+    onSelectAll: () -> Unit,
+    onDeselectAll: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    FlowRow(
+        modifier = modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = pluralStringResource(
+                R.plurals.sound_sync_devices_selected,
+                selectedCount,
+                selectedCount,
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(vertical = 8.dp),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(onClick = onSelectAll, enabled = selectedCount < totalVisibleCount) {
+                Text(stringResource(R.string.sound_sync_select_all))
+            }
+            TextButton(onClick = onDeselectAll, enabled = selectedCount > 0) {
+                Text(stringResource(R.string.sound_sync_deselect_all))
+            }
+        }
+    }
 }
 
 @Composable
-private fun PickerBottomBar(
-    allSelected: Boolean,
-    anySelected: Boolean,
-    onSelectAll: () -> Unit,
-    onDeselectAll: () -> Unit,
-) {
+private fun PickerBottomBar(onCancel: () -> Unit, onConfirm: () -> Unit) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier.fillMaxWidth(),
@@ -1215,15 +1365,15 @@ private fun PickerBottomBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .windowInsetsPadding(BottomAppBarDefaults.windowInsets)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(onClick = onSelectAll, enabled = !allSelected) {
-                    Text(stringResource(R.string.sound_sync_select_all))
+                OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.cancel))
                 }
-                TextButton(onClick = onDeselectAll, enabled = anySelected) {
-                    Text(stringResource(R.string.sound_sync_deselect_all))
+                Button(onClick = onConfirm, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.done))
                 }
             }
         }
@@ -1265,7 +1415,7 @@ private fun StartStopControls(
     } else {
         Button(
             onClick = onStart,
-            enabled = uiState.canStart,
+            enabled = uiState.canStart && !uiState.isStarting,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(stringResource(R.string.sound_sync_start))

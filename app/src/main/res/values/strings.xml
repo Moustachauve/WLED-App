@@ -162,7 +162,7 @@
     <string name="sound_sync_squelch_increase">Increase squelch</string>
     <string name="sound_sync_squelch_description">Ignores background noise below this threshold when no music is playing.</string>
     <string name="sound_sync_port">UDP Port</string>
-    <string name="sound_sync_port_description">UDP port used to send audio data. Must match the port set in your WLED devices\' audio sync settings (default: 11988).</string>
+    <string name="sound_sync_port_description">UDP port used for multicast audio data. Must match the port set in your WLED devices\' audio sync settings (default: 11988).</string>
     <string name="sound_sync_port_error">Enter a valid port between 1 and 65535</string>
     <string name="sound_sync_send_mode">Delivery Mode</string>
     <string name="sound_sync_send_mode_unicast">Unicast</string>
@@ -186,6 +186,18 @@
         <item quantity="one">%d device selected</item>
         <item quantity="other">%d devices selected</item>
     </plurals>
+    <plurals name="sound_sync_devices_cant_receive_warning">
+        <item quantity="one">%d device can\'t receive Sound Sync</item>
+        <item quantity="other">%d devices can\'t receive Sound Sync</item>
+    </plurals>
+    <string name="sound_sync_warning_dialog_title">Sound Sync Warnings</string>
+    <string name="sound_sync_show_issues">Show issues</string>
+    <string name="sound_sync_issue_audio_reactive_missing">This device\'s firmware does not include AudioReactive.</string>
+    <string name="sound_sync_issue_audio_reactive_disabled">AudioReactive is disabled in this device\'s usermod settings.</string>
+    <string name="sound_sync_issue_sync_disabled">AudioReactive is enabled, but UDP Sound Sync is disabled.</string>
+    <string name="sound_sync_issue_sync_send_mode">UDP Sound Sync is set to Send mode instead of Receive mode.</string>
+    <string name="sound_sync_issue_invalid_port">No valid UDP Sound Sync port is configured on this device.</string>
+    <string name="sound_sync_issue_config_unreachable">Could not read AudioReactive settings from this device. Sound Sync will try the default port (11988).</string>
     <string name="sound_sync_start">Start Sound Sync</string>
     <string name="sound_sync_stop">Stop Sound Sync</string>
     <string name="sound_sync_running">Sound sync is running</string>

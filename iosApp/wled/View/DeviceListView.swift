@@ -397,7 +397,8 @@ private extension DeviceListView {
         if soundSyncViewModel == nil {
             soundSyncViewModel = SoundSyncViewModel(
                 userPreferencesRepository: database.userPreferencesRepository,
-                deviceConnectionManager: database.deviceConnectionManager
+                deviceConnectionManager: database.deviceConnectionManager,
+                deviceConfigService: database.soundSyncDeviceConfigService
             )
         }
     }

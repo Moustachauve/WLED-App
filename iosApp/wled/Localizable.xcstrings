@@ -244,6 +244,77 @@
         }
       }
     },
+    "%lld devices can't receive Sound Sync" : {
+      "comment" : "Warning shown in Sound Sync when one or more selected online devices cannot receive Sound Sync.",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Gerät kann Sound Sync nicht empfangen"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Geräte können Sound Sync nicht empfangen"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld device can't receive Sound Sync"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld devices can't receive Sound Sync"
+                }
+              }
+            }
+          }
+        },
+        "fr-CA" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld appareil ne peut pas recevoir la synchronisation sonore"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld appareils ne peuvent pas recevoir la synchronisation sonore"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 个设备无法接收声音同步"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld devices selected" : {
       "comment" : "Count of selected devices shown at the top of the multi-select device picker.",
       "localizations" : {
@@ -620,6 +691,62 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "音频采集已中断。"
+          }
+        }
+      }
+    },
+    "AudioReactive is disabled in this device's usermod settings." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AudioReactive ist in den Usermod-Einstellungen dieses Geräts deaktiviert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AudioReactive is disabled in this device's usermod settings."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AudioReactive est désactivé dans les paramètres usermod de cet appareil."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此设备的用户模块设置中未启用 AudioReactive。"
+          }
+        }
+      }
+    },
+    "AudioReactive is enabled, but UDP Sound Sync is disabled." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AudioReactive ist aktiviert, aber UDP Sound Sync ist deaktiviert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AudioReactive is enabled, but UDP Sound Sync is disabled."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AudioReactive est activé, mais la synchronisation sonore UDP est désactivée."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已启用 AudioReactive，但未启用 UDP 声音同步。"
           }
         }
       }
@@ -1238,6 +1365,34 @@
         }
       }
     },
+    "Could not read AudioReactive settings from this device. Sound Sync will try the default port (11988)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AudioReactive-Einstellungen konnten nicht von diesem Gerät gelesen werden. Sound Sync verwendet den Standardport (11988)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not read AudioReactive settings from this device. Sound Sync will try the default port (11988)."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire les paramètres AudioReactive de cet appareil. La synchronisation sonore utilisera le port par défaut (11988)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法从此设备读取 AudioReactive 设置。声音同步将尝试使用默认端口 (11988)。"
+          }
+        }
+      }
+    },
     "Custom Name" : {
       "comment" : "A label displayed above a text field for editing a device's custom name",
       "isCommentAutoGenerated" : true,
@@ -1678,35 +1833,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "启用节日主题"
-          }
-        }
-      }
-    },
-    "Enter a valid port between 1 and 65535" : {
-      "comment" : "Validation error when the user enters an out-of-range UDP port in Sound Sync.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gib einen gültigen Port zwischen 1 und 65535 ein"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enter a valid port between 1 and 65535"
-          }
-        },
-        "fr-CA" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entrez un port valide entre 1 et 65535"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请输入 1 到 65535 之间的有效端口"
           }
         }
       }
@@ -2694,6 +2820,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此频道未找到版本"
+          }
+        }
+      }
+    },
+    "No valid UDP Sound Sync port is configured on this device." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf diesem Gerät ist kein gültiger UDP-Sound-Sync-Port konfiguriert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No valid UDP Sound Sync port is configured on this device."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun port UDP de synchronisation sonore valide n'est configuré sur cet appareil."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此设备未配置有效的 UDP 声音同步端口。"
           }
         }
       }
@@ -3867,6 +4021,35 @@
         }
       }
     },
+    "Show issues" : {
+      "comment" : "Action label inside the Sound Sync warning banner to open the list of device issues.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probleme anzeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show issues"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir les problèmes"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看问题"
+          }
+        }
+      }
+    },
     "Show Offline Devices Last" : {
       "comment" : "A toggle that places offline devices in a separate section at the bottom of the list.",
       "isCommentAutoGenerated" : true,
@@ -4245,6 +4428,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "声音同步正在运行"
+          }
+        }
+      }
+    },
+    "Sound Sync Warnings" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sound-Sync-Warnungen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sound Sync Warnings"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avertissements de synchronisation sonore"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "声音同步警告"
           }
         }
       }
@@ -4657,6 +4868,34 @@
         }
       }
     },
+    "This device's firmware does not include AudioReactive." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Firmware dieses Geräts enthält kein AudioReactive."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device's firmware does not include AudioReactive."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le micrologiciel de cet appareil n'inclut pas AudioReactive."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此设备的固件不包含 AudioReactive。"
+          }
+        }
+      }
+    },
     "This feature is currently in beta and may change in future updates." : {
       "comment" : "Notice shown on the Sound Sync screen explaining that the feature is in beta.",
       "localizations" : {
@@ -4864,60 +5103,30 @@
         }
       }
     },
-    "UDP Port" : {
-      "comment" : "Label for the UDP port text field in Sound Sync.",
+    "UDP Sound Sync is set to Send mode instead of Receive mode." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "UDP-Port"
+            "value" : "UDP Sound Sync ist auf den Sendemodus statt auf den Empfangsmodus eingestellt."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "UDP Port"
+            "value" : "UDP Sound Sync is set to Send mode instead of Receive mode."
           }
         },
         "fr-CA" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Port UDP"
+            "value" : "La synchronisation sonore UDP est en mode Envoi au lieu du mode Réception."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "UDP 端口"
-          }
-        }
-      }
-    },
-    "UDP port used to send audio data. Must match the port set in your WLED devices' audio sync settings (default: 11988)." : {
-      "comment" : "Description explaining the UDP port setting in Sound Sync.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "UDP-Port für das Senden von Audiodaten. Muss mit dem Port in den Audio-Sync-Einstellungen deiner WLED-Geräte übereinstimmen (Standard: 11988)."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "UDP port used to send audio data. Must match the port set in your WLED devices' audio sync settings (default: 11988)."
-          }
-        },
-        "fr-CA" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Port UDP utilisé pour envoyer les données audio. Doit correspondre au port défini dans les paramètres de synchronisation audio de vos appareils WLED (par défaut : 11988)."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用于发送音频数据的 UDP 端口。必须与 WLED 设备音频同步设置中的端口一致（默认：11988）。"
+            "value" : "UDP 声音同步设置为发送模式，而不是接收模式。"
           }
         }
       }

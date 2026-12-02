@@ -10,26 +10,37 @@ import kotlin.test.assertNull
 class SoundSyncTargetsTest {
 
     @Test
-    fun resolveSoundSyncUnicastAddresses_includesSelectedOnlineVisibleDevicesAndDeduplicates() {
+    fun resolveSoundSyncUnicastTargets_resolvesPerDevicePortAndDeduplicates() {
         val devices = listOf(
             deviceWithState(mac = "01", address = "192.168.1.10", status = WebsocketStatus.CONNECTED),
             deviceWithState(mac = "02", address = "192.168.1.11", status = WebsocketStatus.CONNECTED),
             deviceWithState(mac = "03", address = "192.168.1.10", status = WebsocketStatus.CONNECTED),
             deviceWithState(mac = "04", address = "192.168.1.12", status = WebsocketStatus.CONNECTED),
         )
+        val configs = mapOf(
+            "01" to SoundSyncDeviceConfig(address = "192.168.1.10", port = 12000),
+            "03" to SoundSyncDeviceConfig(address = "192.168.1.10", port = 12000),
+        )
 
-        val result = resolveSoundSyncUnicastAddresses(
+        val result = resolveSoundSyncUnicastTargets(
             devices = devices,
             isPaused = false,
             selectedDeviceMacs = setOf("01", "02", "03"),
             showHiddenDevices = false,
+            deviceConfigs = configs,
         )
 
-        assertEquals(listOf("192.168.1.10", "192.168.1.11"), result)
+        assertEquals(
+            listOf(
+                SoundSyncUnicastTarget("192.168.1.10", 12000),
+                SoundSyncUnicastTarget("192.168.1.11", UdpSoundSyncPacket.DEFAULT_PORT),
+            ),
+            result,
+        )
     }
 
     @Test
-    fun resolveSoundSyncUnicastAddresses_excludesOfflineConnectingAndHiddenDevicesWhenAnotherVisibleIsOnline() {
+    fun resolveSoundSyncUnicastTargets_excludesOfflineConnectingAndHiddenDevicesWhenAnotherVisibleIsOnline() {
         val devices = listOf(
             deviceWithState(mac = "01", address = "192.168.1.10", status = WebsocketStatus.CONNECTED),
             deviceWithState(mac = "02", address = "192.168.1.11", status = WebsocketStatus.DISCONNECTED),
@@ -37,40 +48,40 @@ class SoundSyncTargetsTest {
             deviceWithState(mac = "04", address = "192.168.1.13", status = WebsocketStatus.CONNECTED, isHidden = true),
         )
 
-        val result = resolveSoundSyncUnicastAddresses(
+        val result = resolveSoundSyncUnicastTargets(
             devices = devices,
             isPaused = false,
             selectedDeviceMacs = setOf("01", "02", "03", "04"),
             showHiddenDevices = false,
         )
 
-        assertEquals(listOf("192.168.1.10"), result)
+        assertEquals(listOf(SoundSyncUnicastTarget("192.168.1.10")), result)
     }
 
     @Test
-    fun resolveSoundSyncUnicastAddresses_includesSelectedHiddenDeviceWhenShowHiddenIsTrue() {
+    fun resolveSoundSyncUnicastTargets_includesSelectedHiddenDeviceWhenShowHiddenIsTrue() {
         val devices = listOf(
             deviceWithState(mac = "01", address = "192.168.1.10", status = WebsocketStatus.CONNECTED, isHidden = true),
         )
 
-        val result = resolveSoundSyncUnicastAddresses(
+        val result = resolveSoundSyncUnicastTargets(
             devices = devices,
             isPaused = false,
             selectedDeviceMacs = setOf("01"),
             showHiddenDevices = true,
         )
 
-        assertEquals(listOf("192.168.1.10"), result)
+        assertEquals(listOf(SoundSyncUnicastTarget("192.168.1.10")), result)
     }
 
     @Test
-    fun resolveSoundSyncUnicastAddresses_returnsEmptyListWhenSelectionIsEmptyEvenIfPausedOrOffline() {
+    fun resolveSoundSyncUnicastTargets_returnsEmptyListWhenSelectionIsEmptyEvenIfPausedOrOffline() {
         val devices = listOf(
             deviceWithState(mac = "01", address = "192.168.1.10", status = WebsocketStatus.CONNECTED),
         )
 
         listOf(false, true).forEach { paused ->
-            val result = resolveSoundSyncUnicastAddresses(
+            val result = resolveSoundSyncUnicastTargets(
                 devices = devices,
                 isPaused = paused,
                 selectedDeviceMacs = emptySet(),
@@ -81,12 +92,12 @@ class SoundSyncTargetsTest {
     }
 
     @Test
-    fun resolveSoundSyncUnicastAddresses_returnsNullWhenPausedWithSelection() {
+    fun resolveSoundSyncUnicastTargets_returnsNullWhenPausedWithSelection() {
         val devices = listOf(
             deviceWithState(mac = "01", address = "192.168.1.10", status = WebsocketStatus.DISCONNECTED),
         )
 
-        val result = resolveSoundSyncUnicastAddresses(
+        val result = resolveSoundSyncUnicastTargets(
             devices = devices,
             isPaused = true,
             selectedDeviceMacs = setOf("01"),
@@ -97,7 +108,7 @@ class SoundSyncTargetsTest {
     }
 
     @Test
-    fun resolveSoundSyncUnicastAddresses_returnsNullWhenNoVisibleDeviceIsOnlineWithSelection() {
+    fun resolveSoundSyncUnicastTargets_returnsNullWhenNoVisibleDeviceIsOnlineWithSelection() {
         val cases = listOf(
             listOf(
                 deviceWithState(mac = "01", address = "192.168.1.10", status = WebsocketStatus.CONNECTING),
@@ -117,7 +128,7 @@ class SoundSyncTargetsTest {
 
         cases.forEach { devices ->
             assertNull(
-                resolveSoundSyncUnicastAddresses(
+                resolveSoundSyncUnicastTargets(
                     devices = devices,
                     isPaused = false,
                     selectedDeviceMacs = setOf("01"),
@@ -126,6 +137,27 @@ class SoundSyncTargetsTest {
                 "devices=$devices",
             )
         }
+    }
+
+    @Test
+    fun resolveSoundSyncSelectedOnlineDevices_filtersOnlineVisibleSelectedDevices() {
+        val online = deviceWithState(mac = "01", address = "192.168.1.10", status = WebsocketStatus.CONNECTED)
+        val offline = deviceWithState(mac = "02", address = "192.168.1.11", status = WebsocketStatus.DISCONNECTED)
+        val hidden = deviceWithState(
+            mac = "03",
+            address = "192.168.1.12",
+            status = WebsocketStatus.CONNECTED,
+            isHidden = true,
+        )
+        val unselected = deviceWithState(mac = "04", address = "192.168.1.13", status = WebsocketStatus.CONNECTED)
+
+        val result = resolveSoundSyncSelectedOnlineDevices(
+            devices = listOf(online, offline, hidden, unselected),
+            selectedDeviceMacs = setOf("01", "02", "03"),
+            showHiddenDevices = false,
+        )
+
+        assertEquals(listOf(online), result)
     }
 
     private fun deviceWithState(

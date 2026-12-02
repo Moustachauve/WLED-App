@@ -113,13 +113,38 @@ class UdpSoundSyncSenderTest {
     }
 
     @Test
-    fun updateUnicastAddresses_changesTargetAddresses() {
+    fun updateUnicastTargets_changesTargetEndpoints() {
         withReceiver(unicastAddresses = emptyList()) { receiver, udpSender ->
-            udpSender.updateUnicastAddresses(listOf("127.0.0.1"))
+            udpSender.updateUnicastTargets(listOf(SoundSyncUnicastTarget("127.0.0.1", receiver.localPort)))
             udpSender.sendPacket(UdpSoundSyncPacket(frameCounter = 5))
 
             val received = receiveOne(receiver)
             assertEquals(UdpSoundSyncPacket.PACKET_SIZE, received.size)
+        }
+    }
+
+    @Test
+    fun sendPacket_sendsToDifferentPortsPerUnicastTarget() {
+        DatagramSocket(0).use { receiverA ->
+            DatagramSocket(0).use { receiverB ->
+                receiverA.soTimeout = 2000
+                receiverB.soTimeout = 2000
+                val udpSender = UdpSoundSyncSender(
+                    multicastAddress = "239.0.0.1",
+                    port = UdpSoundSyncPacket.DEFAULT_PORT,
+                    unicastTargets = listOf(
+                        SoundSyncUnicastTarget("127.0.0.1", receiverA.localPort),
+                        SoundSyncUnicastTarget("127.0.0.1", receiverB.localPort),
+                    ),
+                    sendMode = SoundSyncSendMode.UNICAST,
+                )
+                sender = udpSender
+
+                udpSender.sendPacket(UdpSoundSyncPacket(sampleRaw = 96f))
+
+                assertEquals(UdpSoundSyncPacket.PACKET_SIZE, receiveOne(receiverA).size)
+                assertEquals(UdpSoundSyncPacket.PACKET_SIZE, receiveOne(receiverB).size)
+            }
         }
     }
 
@@ -134,7 +159,7 @@ class UdpSoundSyncSenderTest {
             val udpSender = UdpSoundSyncSender(
                 multicastAddress = "239.0.0.1",
                 port = receiver.localPort,
-                unicastAddresses = unicastAddresses,
+                unicastTargets = unicastAddresses.map { SoundSyncUnicastTarget(it, receiver.localPort) },
                 sendMode = sendMode,
             )
             sender = udpSender

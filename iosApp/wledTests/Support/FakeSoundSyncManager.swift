@@ -12,7 +12,7 @@ actor FakeSoundSyncManager: SoundSyncManaging {
     private var stateContinuation: AsyncStream<SoundSyncState>.Continuation?
     private var isStreamFinished = false
     private(set) var startCallCount = 0
-    private(set) var lastStartedAddresses: [String] = []
+    private(set) var lastStartedTargets: [SoundSyncTarget] = []
 
     init(
         initialState: SoundSyncState = SoundSyncState(),
@@ -57,12 +57,11 @@ actor FakeSoundSyncManager: SoundSyncManaging {
 
     func start(_ config: SoundSyncStartConfig) async -> Bool {
         startCallCount += 1
-        lastStartedAddresses = config.deviceAddresses
+        lastStartedTargets = config.targets
         state.gain = config.gain
         state.agcEnabled = config.agcEnabled
         state.agcMode = config.agcMode
         state.squelch = config.squelch
-        state.port = config.port
         if startResult {
             state.isRunning = true
             state.errorMessage = nil
@@ -102,8 +101,8 @@ actor FakeSoundSyncManager: SoundSyncManaging {
         stateContinuation?.yield(state)
     }
 
-    func updateDeviceAddresses(_ addresses: [String]) async {
-        lastStartedAddresses = addresses
+    func updateTargets(_ targets: [SoundSyncTarget]) async {
+        lastStartedTargets = targets
     }
 
     func finishStream() {

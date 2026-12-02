@@ -10,6 +10,7 @@ import ca.cgagnier.wlednativeandroid.service.DeviceDiscovery
 import ca.cgagnier.wlednativeandroid.service.DeviceFirstContactService
 import ca.cgagnier.wlednativeandroid.service.NetworkConnectivityManager
 import ca.cgagnier.wlednativeandroid.service.WidgetStateSync
+import ca.cgagnier.wlednativeandroid.service.soundsync.SoundSyncDeviceConfigService
 import ca.cgagnier.wlednativeandroid.service.soundsync.SoundSyncManager
 import ca.cgagnier.wlednativeandroid.ui.ChangelogViewModel
 import ca.cgagnier.wlednativeandroid.ui.MainViewModel
@@ -88,6 +89,7 @@ class KoinModuleTest : KoinTest {
         assertNotNull(get<WledWidgetManager>())
         assertNotNull(get<WidgetStateSync>())
         assertNotNull(get<SoundSyncManager>())
+        assertNotNull(get<SoundSyncDeviceConfigService>())
         assertNotNull(get<DeviceConnectionManagerConfig>())
         assertNotNull(get<DeviceConnectionManager>())
         assertNotNull(get<DeviceFirstContactService>())

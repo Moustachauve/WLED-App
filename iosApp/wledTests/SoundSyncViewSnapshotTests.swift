@@ -13,7 +13,7 @@ struct SoundSyncViewSnapshotTests {
     let database: AppDatabase
 
     init() {
-        self.database = AppDatabase(inMemory: true)
+        self.database = AppDatabase(inMemory: true, deviceApiFactory: .stubbed)
     }
 
     @Test func testSoundSyncLightSnapshot() async throws {
@@ -43,6 +43,10 @@ struct SoundSyncViewSnapshotTests {
         line: UInt = #line,
         column: UInt = #column
     ) async throws {
+        StubURLProtocol.register(
+            .http(statusCode: 200, body: #"{"um":{"AudioReactive":{"enabled":true,"sync":{"port":11988,"mode":2}}}}"#),
+            for: "192.168.1.10"
+        )
         let device1 = Shared.Device(
             macAddress: "aabbccddeeff",
             address: "192.168.1.10",
@@ -59,10 +63,12 @@ struct SoundSyncViewSnapshotTests {
         let viewModel = SoundSyncViewModel(
             soundSyncManager: FakeSoundSyncManager(permission: .granted),
             userPreferencesRepository: database.userPreferencesRepository,
-            deviceConnectionManager: database.deviceConnectionManager
+            deviceConnectionManager: database.deviceConnectionManager,
+            deviceConfigService: database.soundSyncDeviceConfigService
         )
         viewModel.agcEnabled = true
         viewModel.selectedDeviceMacs = ["aabbccddeeff", "112233445566"]
+        await viewModel.refreshTargetConfigs()
         let view = SoundSyncView(viewModel: viewModel)
             .environment(\.activeHolidayTheme, holidayTheme)
             .environment(\.holidayAnimationStaticTime, 2.4)
