@@ -92,19 +92,24 @@ private struct RGBA {
 
 private enum WinterFrostConstants {
     static let cellSize: CGFloat = 2.25
+    static let snowCellSize: CGFloat = 1.75
     static let cellOverlap: CGFloat = 0.4
-    static let cardTopClearance: CGFloat = 5.0
+    static let cardTopClearance: CGFloat = 7.5
 
-    static let snowAlpha = 0.76
-    static let snowMidAlphaRatio = 0.94
-    static let snowLipAlphaRatio = 0.88
-    static let snowDarkShadowAlpha = 0.40
-    static let snowLightShadowAlpha = 0.20
-    static let snowLightOutlineAlpha = 0.44
-    static let snowLightOutlineStroke: CGFloat = 0.8
-    static let snowCornerInsetRatio: CGFloat = 0.34
-    static let snowEdgeTaper = 0.085
+    static let snowCrestAlphaDark = 0.94
+    static let snowCrestAlphaLight = 0.98
+    static let snowMidAlphaDark = 0.92
+    static let snowMidAlphaLight = 0.96
+    static let snowLipAlphaDark = 0.88
+    static let snowLipAlphaLight = 0.94
+    static let snowDarkShadowAlpha = 0.38
+    static let snowLightShadowAlpha = 0.22
+    static let snowLightOutlineAlpha = 0.36
+    static let snowLightOutlineStroke: CGFloat = 0.75
+    static let snowCornerInsetRatio: CGFloat = 0.42
+    static let snowEdgeTaper = 0.10
     static let snowMinEnvelope = 0.14
+    static let snowPartialPatchChance = 0.50
 
     static let frostReachScale: CGFloat = 0.84
     static let cardReachXRatio: CGFloat = 0.22
@@ -125,21 +130,31 @@ private enum WinterFrostConstants {
     static let tierAlphas: [Double] = [0.21, 0.155, 0.11, 0.068]
     static let tierTints: [Double] = [0.18, 0.45, 0.74, 0.88]
 
-    static let snowMidDark = RGBA(r: 0.902, g: 0.953, b: 0.996)        // #E6F3FE
-    static let snowMidLight = RGBA(r: 0.953, g: 0.976, b: 1.000)       // #F3F9FF
-    static let snowLipDark = RGBA(r: 0.749, g: 0.851, b: 0.941)        // #BFD9F0
-    static let snowLipLight = RGBA(r: 0.776, g: 0.875, b: 0.961)       // #C6DFF5
+    static let lightColoredTierColors: [Color] = [
+        Color.white.opacity(0.84),
+        Color(red: 0.941, green: 0.976, blue: 1.000, opacity: 0.64), // #F0F9FF
+        Color(red: 0.800, green: 0.914, blue: 1.000, opacity: 0.42), // #CCE9FF
+        Color(red: 0.678, green: 0.878, blue: 1.000, opacity: 0.24)  // #ADE0FF
+    ]
+    static let lightNeutralTierColors: [Color] = [
+        Color.white.opacity(0.88),
+        Color(red: 0.851, green: 0.945, blue: 1.000, opacity: 0.72), // #D9F1FF
+        Color(red: 0.702, green: 0.875, blue: 1.000, opacity: 0.48), // #B3DFFF
+        Color(red: 0.612, green: 0.831, blue: 0.980, opacity: 0.28)  // #9CD4FA
+    ]
+    static let lightRimMidColor = Color(red: 0.745, green: 0.890, blue: 1.000) // #BEE3FF
+
+    static let snowMidDark = RGBA(r: 0.925, g: 0.965, b: 1.000)        // #ECF6FF
+    static let snowMidLight = RGBA(r: 0.965, g: 0.984, b: 1.000)       // #F6FBFF
+    static let snowLipDark = RGBA(r: 0.773, g: 0.875, b: 0.961)        // #C5DFF5
+    static let snowLipLight = RGBA(r: 0.812, g: 0.918, b: 1.000)       // #CFEAFF
     static let snowShadowDark = RGBA(r: 0.016, g: 0.043, b: 0.078)     // #040B14
-    static let snowShadowLight = RGBA(r: 0.290, g: 0.451, b: 0.596)    // #4A7398
-    static let snowOutlineLight = RGBA(r: 0.498, g: 0.663, b: 0.820)   // #7FA9D1
+    static let snowShadowLight = RGBA(r: 0.431, g: 0.639, b: 0.812)    // #6EA3CF
+    static let snowOutlineLight = RGBA(r: 0.588, g: 0.792, b: 0.949)   // #96CAF2
 
     static let frostIceDark = RGBA(r: 0.918, g: 0.965, b: 1.000)       // #EAF6FF
-    static let frostIceLight = RGBA(r: 0.310, g: 0.557, b: 0.792)      // #4F8ECA
     static let frostInnerDark = RGBA(r: 0.749, g: 0.886, b: 1.000)     // #BFE2FF
-    static let frostInnerLight = RGBA(r: 0.420, g: 0.651, b: 0.863)    // #6BA6DC
     static let frostBaseIceDark = RGBA(r: 0.902, g: 0.957, b: 1.000)   // #E6F4FF
-    static let frostBaseIceLight = RGBA(r: 0.302, g: 0.545, b: 0.780)  // #4D8BC7
-    static let frostNavyMix = RGBA(r: 0.102, g: 0.227, b: 0.361)       // #1A3A5C
 }
 
 private struct SnowDrawSpec {
@@ -157,80 +172,233 @@ private struct SnowPathBuckets {
     var lip = Path()
     var shadow = Path()
     var outline = Path()
+    var outlineStarted = false
+    var prevTopY: CGFloat = 0
+}
+
+private struct SnowPatchRange {
+    let startCol: Int
+    let endCol: Int
+    let riseScale: Double
+    let drapeScale: Double
+    let phaseTop: Double
+    let phaseBot: Double
+}
+
+private struct SnowColumnGeometry {
+    let col: Int
+    let topRow: Int
+    let bottomRow: Int
+    let clampedRadius: CGFloat
 }
 
 private enum WinterPixelSnowRenderer {
     static func draw(in context: inout GraphicsContext, spec: SnowDrawSpec) {
-        let cell = WinterFrostConstants.cellSize
+        let cell = WinterFrostConstants.snowCellSize
         guard spec.cardSize.width > cell * 4, spec.cardSize.height > cell * 2 else { return }
 
         let clampedRadius = min(spec.cornerRadius, min(spec.cardSize.width, spec.cardSize.height) * 0.5)
         let startCol = max(1, Int(ceil(clampedRadius * WinterFrostConstants.snowCornerInsetRatio / cell)))
         let maxCol = Int(spec.cardSize.width / cell) - 1
-        let endCol = min(maxCol, Int(floor((spec.cardSize.width - clampedRadius * WinterFrostConstants.snowCornerInsetRatio) / cell)))
-        let totalCols = endCol - startCol
-        guard totalCols > 4 else { return }
+        let endCol = min(
+            maxCol,
+            Int(floor((spec.cardSize.width - clampedRadius * WinterFrostConstants.snowCornerInsetRatio) / cell))
+        )
+        guard endCol - startCol > 6 else { return }
 
         var rng = FrostSplitMix64(seed: spec.seed &* 7919 &+ 42)
-        let twoPi = 2.0 * Double.pi
-        let phases = (0..<4).map { _ in rng.nextUnitFloat() * twoPi }
-        let driftSkew = (rng.nextUnitFloat() - 0.5) * 0.26
-
+        let isPartialPatches = rng.nextUnitFloat() < WinterFrostConstants.snowPartialPatchChance
         var buckets = SnowPathBuckets()
-        var outlineStarted = false
-        var prevTopY: CGFloat = 0
-        let drawSpan = cell + WinterFrostConstants.cellOverlap
 
-        for col in startCol...endCol {
-            let u = Double(col - startCol) / Double(totalCols)
-            let env = smoothstep(0, WinterFrostConstants.snowEdgeTaper, u)
-                * smoothstep(0, WinterFrostConstants.snowEdgeTaper, 1.0 - u)
-            if env <= WinterFrostConstants.snowMinEnvelope { continue }
-
-            let x = CGFloat(col) * cell
-            let cornerY = cornerTopYOffset(x: x + cell * 0.5, width: spec.cardSize.width, radius: clampedRadius)
-            let anchorY = spec.topPadding + (cornerY < cell * 0.5 ? 0 : floor(cornerY / cell) * cell)
-            let topRow = -sampleRiseCells(u: u, env: env, phases: phases, driftSkew: driftSkew)
-            let bottomRow = sampleOverhang(u: u, env: env, phases: phases) ? 1 : 0
-
-            if !spec.isDark {
-                let topY = anchorY + CGFloat(topRow) * cell
-                if !outlineStarted {
-                    buckets.outline.move(to: CGPoint(x: x, y: topY))
-                    outlineStarted = true
-                } else if topY != prevTopY {
-                    buckets.outline.addLine(to: CGPoint(x: x, y: topY))
-                }
-                buckets.outline.addLine(to: CGPoint(x: x + cell, y: topY))
-                prevTopY = topY
-            }
-
-            let totalHeight = bottomRow - topRow
-            for row in topRow..<bottomRow {
-                let rect = CGRect(x: x, y: anchorY + CGFloat(row) * cell, width: drawSpan, height: drawSpan)
-                if row == topRow {
-                    buckets.crest.addRect(rect)
-                } else if row == bottomRow - 1 && totalHeight >= 2 {
-                    buckets.lip.addRect(rect)
-                } else {
-                    buckets.mid.addRect(rect)
-                }
-            }
-            let shadowRect = CGRect(x: x, y: anchorY + CGFloat(bottomRow) * cell, width: drawSpan, height: drawSpan)
-            buckets.shadow.addRect(shadowRect)
+        if isPartialPatches {
+            appendPartialSnowPatches(
+                colBounds: startCol...endCol,
+                clampedRadius: clampedRadius,
+                spec: spec,
+                rng: &rng,
+                buckets: &buckets
+            )
+        } else {
+            appendFullSnowDrift(
+                colBounds: startCol...endCol,
+                clampedRadius: clampedRadius,
+                spec: spec,
+                rng: &rng,
+                buckets: &buckets
+            )
         }
 
         fillSnowPaths(in: &context, buckets: buckets, spec: spec)
     }
 
+    private static func appendFullSnowDrift(
+        colBounds: ClosedRange<Int>,
+        clampedRadius: CGFloat,
+        spec: SnowDrawSpec,
+        rng: inout FrostSplitMix64,
+        buckets: inout SnowPathBuckets
+    ) {
+        let twoPi = 2.0 * Double.pi
+        let phases = (0..<4).map { _ in rng.nextUnitFloat() * twoPi }
+        let driftSkew = (rng.nextUnitFloat() - 0.5) * 0.42
+        let totalCols = Double(colBounds.upperBound - colBounds.lowerBound)
+
+        for col in colBounds {
+            let u = Double(col - colBounds.lowerBound) / totalCols
+            let env = smoothstep(0, WinterFrostConstants.snowEdgeTaper, u)
+                * smoothstep(0, WinterFrostConstants.snowEdgeTaper, 1.0 - u)
+            if env <= WinterFrostConstants.snowMinEnvelope { continue }
+
+            let riseCells = sampleFullRiseCells(u: u, env: env, phases: phases, driftSkew: driftSkew)
+            let drapeCells = sampleFullDrapeCells(u: u, env: env, phases: phases)
+            appendColumn(
+                SnowColumnGeometry(col: col, topRow: -riseCells, bottomRow: drapeCells, clampedRadius: clampedRadius),
+                spec: spec,
+                buckets: &buckets
+            )
+        }
+    }
+
+    private static func appendPartialSnowPatches(
+        colBounds: ClosedRange<Int>,
+        clampedRadius: CGFloat,
+        spec: SnowDrawSpec,
+        rng: inout FrostSplitMix64,
+        buckets: inout SnowPathBuckets
+    ) {
+        let patches = buildPatchRanges(colBounds: colBounds, rng: &rng)
+        for patch in patches {
+            buckets.outlineStarted = false
+            appendSinglePatch(patch: patch, clampedRadius: clampedRadius, spec: spec, buckets: &buckets)
+        }
+    }
+
+    private static func buildPatchRanges(
+        colBounds: ClosedRange<Int>,
+        rng: inout FrostSplitMix64
+    ) -> [SnowPatchRange] {
+        let p1Start = 0.03 + rng.nextUnitFloat() * 0.06
+        let p1Width = 0.24 + rng.nextUnitFloat() * 0.12
+        let p2Start = 0.46 + rng.nextUnitFloat() * 0.10
+        let p2Width = 0.26 + rng.nextUnitFloat() * 0.12
+        let p3Start = max(p2Start + p2Width + 0.06, 0.84)
+        let p3Width = 0.10 + rng.nextUnitFloat() * 0.05
+
+        var result: [SnowPatchRange] = []
+        if let patch1 = makePatch(bounds: colBounds, startFrac: p1Start, widthFrac: p1Width, rng: &rng) {
+            result.append(patch1)
+        }
+        if let patch2 = makePatch(bounds: colBounds, startFrac: p2Start, widthFrac: p2Width, rng: &rng) {
+            result.append(patch2)
+        }
+        if rng.nextUnitFloat() >= 0.35,
+           let patch3 = makePatch(bounds: colBounds, startFrac: p3Start, widthFrac: p3Width, rng: &rng) {
+            result.append(patch3)
+        }
+        return result
+    }
+
+    private static func makePatch(
+        bounds: ClosedRange<Int>,
+        startFrac: Double,
+        widthFrac: Double,
+        rng: inout FrostSplitMix64
+    ) -> SnowPatchRange? {
+        let span = Double(bounds.upperBound - bounds.lowerBound)
+        let colStart = min(max(bounds.lowerBound + Int((startFrac * span).rounded()), bounds.lowerBound), bounds.upperBound)
+        let colEnd = min(colStart + Int((widthFrac * span).rounded()), bounds.upperBound)
+        guard colEnd - colStart >= 5 else { return nil }
+        let twoPi = 2.0 * Double.pi
+        return SnowPatchRange(
+            startCol: colStart,
+            endCol: colEnd,
+            riseScale: 2.4 + rng.nextUnitFloat() * 1.3,
+            drapeScale: 1.9 + rng.nextUnitFloat() * 1.5,
+            phaseTop: rng.nextUnitFloat() * twoPi,
+            phaseBot: rng.nextUnitFloat() * twoPi
+        )
+    }
+
+    private static func appendSinglePatch(
+        patch: SnowPatchRange,
+        clampedRadius: CGFloat,
+        spec: SnowDrawSpec,
+        buckets: inout SnowPathBuckets
+    ) {
+        let span = Double(patch.endCol - patch.startCol)
+        for col in patch.startCol...patch.endCol {
+            let u = Double(col - patch.startCol) / span
+            let dome = sin(u * Double.pi)
+            let env = smoothstep(0, 0.18, u) * smoothstep(0, 0.18, 1.0 - u)
+            let profile = dome * 0.72 + env * 0.28
+            if profile <= WinterFrostConstants.snowMinEnvelope { continue }
+
+            let ripple = 0.78 + 0.22 * sin(u * 2.0 * Double.pi * 1.6 + patch.phaseTop)
+            let riseCells = min(max(Int((patch.riseScale * profile * ripple).rounded()), 1), 4)
+
+            let scallop = 0.52 + 0.48 * abs(sin(u * Double.pi * 3.4 + patch.phaseBot))
+            let drapeCells = min(max(Int((patch.drapeScale * dome * scallop).rounded()), 1), 3)
+
+            appendColumn(
+                SnowColumnGeometry(col: col, topRow: -riseCells, bottomRow: drapeCells, clampedRadius: clampedRadius),
+                spec: spec,
+                buckets: &buckets
+            )
+        }
+    }
+
+    private static func appendColumn(
+        _ geom: SnowColumnGeometry,
+        spec: SnowDrawSpec,
+        buckets: inout SnowPathBuckets
+    ) {
+        let cell = WinterFrostConstants.snowCellSize
+        let drawSpan = cell + WinterFrostConstants.cellOverlap
+        let x = CGFloat(geom.col) * cell
+        let cornerY = cornerTopYOffset(
+            x: x + cell * 0.5,
+            width: spec.cardSize.width,
+            radius: geom.clampedRadius
+        )
+        let anchorY = spec.topPadding + (cornerY < cell * 0.5 ? 0 : floor(cornerY / cell) * cell)
+
+        if !spec.isDark {
+            let topY = anchorY + CGFloat(geom.topRow) * cell
+            if !buckets.outlineStarted {
+                buckets.outline.move(to: CGPoint(x: x, y: topY))
+                buckets.outlineStarted = true
+            } else if topY != buckets.prevTopY {
+                buckets.outline.addLine(to: CGPoint(x: x, y: topY))
+            }
+            buckets.outline.addLine(to: CGPoint(x: x + cell, y: topY))
+            buckets.prevTopY = topY
+        }
+
+        let totalHeight = geom.bottomRow - geom.topRow
+        for row in geom.topRow..<geom.bottomRow {
+            let rect = CGRect(x: x, y: anchorY + CGFloat(row) * cell, width: drawSpan, height: drawSpan)
+            if row == geom.topRow {
+                buckets.crest.addRect(rect)
+            } else if row == geom.bottomRow - 1 && totalHeight >= 2 {
+                buckets.lip.addRect(rect)
+            } else {
+                buckets.mid.addRect(rect)
+            }
+        }
+        let shadowRect = CGRect(x: x, y: anchorY + CGFloat(geom.bottomRow) * cell, width: drawSpan, height: drawSpan)
+        buckets.shadow.addRect(shadowRect)
+    }
+
     private static func fillSnowPaths(in context: inout GraphicsContext, buckets: SnowPathBuckets, spec: SnowDrawSpec) {
-        let alpha = WinterFrostConstants.snowAlpha
         let ledRGBA = spec.ledAccentColor.map(RGBA.init(color:))
-        let baseLip = spec.isDark ? WinterFrostConstants.snowLipDark : WinterFrostConstants.snowLipLight
-        let lipRGBA: RGBA = if let ledRGBA {
-            baseLip.lerp(to: ledRGBA.lerp(to: .white, fraction: 0.42), fraction: spec.isDark ? 0.42 : 0.26)
+        let lipRGBA: RGBA = if spec.isDark {
+            if let ledRGBA {
+                WinterFrostConstants.snowLipDark.lerp(to: ledRGBA.lerp(to: .white, fraction: 0.50), fraction: 0.34)
+            } else {
+                WinterFrostConstants.snowLipDark
+            }
         } else {
-            baseLip
+            WinterFrostConstants.snowLipLight
         }
         let shadowRGBA: RGBA = if spec.isDark {
             if let ledRGBA {
@@ -241,37 +409,44 @@ private enum WinterPixelSnowRenderer {
         } else {
             WinterFrostConstants.snowShadowLight
         }
-        let shadowAlpha = (spec.isDark ? WinterFrostConstants.snowDarkShadowAlpha : WinterFrostConstants.snowLightShadowAlpha) * alpha
+        let shadowAlpha = spec.isDark ? WinterFrostConstants.snowDarkShadowAlpha : WinterFrostConstants.snowLightShadowAlpha
         let midRGBA = spec.isDark ? WinterFrostConstants.snowMidDark : WinterFrostConstants.snowMidLight
+        let midAlpha = spec.isDark ? WinterFrostConstants.snowMidAlphaDark : WinterFrostConstants.snowMidAlphaLight
+        let lipAlpha = spec.isDark ? WinterFrostConstants.snowLipAlphaDark : WinterFrostConstants.snowLipAlphaLight
+        let crestAlpha = spec.isDark ? WinterFrostConstants.snowCrestAlphaDark : WinterFrostConstants.snowCrestAlphaLight
 
         context.fill(buckets.shadow, with: .color(shadowRGBA.swiftUIColor(alpha: shadowAlpha)))
-        context.fill(buckets.lip, with: .color(lipRGBA.swiftUIColor(alpha: alpha * WinterFrostConstants.snowLipAlphaRatio)))
-        context.fill(buckets.mid, with: .color(midRGBA.swiftUIColor(alpha: alpha * WinterFrostConstants.snowMidAlphaRatio)))
-        context.fill(buckets.crest, with: .color(Color.white.opacity(alpha)))
+        context.fill(buckets.lip, with: .color(lipRGBA.swiftUIColor(alpha: lipAlpha)))
+        context.fill(buckets.mid, with: .color(midRGBA.swiftUIColor(alpha: midAlpha)))
+        context.fill(buckets.crest, with: .color(Color.white.opacity(crestAlpha)))
 
         if !spec.isDark {
             let outlineColor = WinterFrostConstants.snowOutlineLight
-                .swiftUIColor(alpha: WinterFrostConstants.snowLightOutlineAlpha * alpha)
+                .swiftUIColor(alpha: WinterFrostConstants.snowLightOutlineAlpha)
             context.stroke(
                 buckets.outline,
                 with: .color(outlineColor),
-                style: StrokeStyle(lineWidth: WinterFrostConstants.snowLightOutlineStroke, lineCap: .square, lineJoin: .miter)
+                style: StrokeStyle(
+                    lineWidth: WinterFrostConstants.snowLightOutlineStroke,
+                    lineCap: .square,
+                    lineJoin: .miter
+                )
             )
         }
     }
 
-    private static func sampleRiseCells(u: Double, env: Double, phases: [Double], driftSkew: Double) -> Int {
-        let n1 = 0.5 + 0.5 * sin(u * 8.5 + phases[0])
-        let n2 = 0.5 + 0.5 * sin(u * 19.0 + phases[1])
-        let n3 = 0.5 + 0.5 * sin(u * 35.0 + phases[2])
-        let combined = min(max(n1 * 0.50 + n2 * 0.34 + n3 * 0.16 + driftSkew * (u - 0.5), 0), 1)
-        return min(max(Int(((0.65 + combined * 1.50) * env).rounded()), 1), 2)
+    private static func sampleFullRiseCells(u: Double, env: Double, phases: [Double], driftSkew: Double) -> Int {
+        let twoPi = 2.0 * Double.pi
+        let hill1 = 0.5 + 0.5 * sin(u * twoPi * 1.4 + phases[0])
+        let hill2 = 0.5 + 0.5 * sin(u * twoPi * 3.0 + phases[1])
+        let mound = min(max(0.28 + hill1 * 0.50 + hill2 * 0.22 + driftSkew * (u - 0.5), 0), 1)
+        return min(max(Int(((0.70 + mound * 3.10) * env).rounded()), 1), 4)
     }
 
-    private static func sampleOverhang(u: Double, env: Double, phases: [Double]) -> Bool {
-        guard env > 0.62 else { return false }
-        let wave = 0.5 + 0.5 * sin(u * 15.0 + phases[3]) * (0.65 + 0.35 * sin(u * 31.0 + phases[1]))
-        return wave > 0.62
+    private static func sampleFullDrapeCells(u: Double, env: Double, phases: [Double]) -> Int {
+        let scallop = abs(sin(u * Double.pi * 7.5 + phases[2]))
+        let lobe = 0.45 + 0.55 * (0.5 + 0.5 * sin(u * 2.0 * Double.pi * 2.2 + phases[3]))
+        return min(max(Int(((0.80 + scallop * lobe * 3.00) * env).rounded()), 1), 4)
     }
 
     private static func cornerTopYOffset(x: CGFloat, width: CGFloat, radius: CGFloat) -> CGFloat {
@@ -389,20 +564,41 @@ private enum WinterPixelFrostRenderer {
             populateCorner(corner: corner, isButton: spec.isButton, rng: &rng, scratch: &scratch, tierPaths: &tierPaths)
         }
 
-        let coldRGBA = resolveColdRGBA(spec: spec)
-        let innerRGBA = resolveInnerRGBA(spec: spec)
-        let surfaceScale = spec.isBrightAccentButton ? 1.28 : (spec.isDarkSurface ? 1.0 : 0.91)
+        let tierColors = resolveTierColors(spec: spec)
 
         context.drawLayer { layerCtx in
             layerCtx.clip(to: clipPath)
             for tierIdx in stride(from: 3, through: 0, by: -1) {
-                let tint = WinterFrostConstants.tierTints[tierIdx]
-                let alpha = WinterFrostConstants.tierAlphas[tierIdx] * surfaceScale
-                let color = coldRGBA.lerp(to: innerRGBA, fraction: tint).swiftUIColor(alpha: alpha)
-                layerCtx.fill(tierPaths[tierIdx], with: .color(color))
+                layerCtx.fill(tierPaths[tierIdx], with: .color(tierColors[tierIdx]))
             }
-            strokeFrostRim(in: &layerCtx, spec: spec, cornerRadius: clampedR, coldRGBA: coldRGBA, innerRGBA: innerRGBA)
+            strokeFrostRim(in: &layerCtx, spec: spec, cornerRadius: clampedR)
         }
+    }
+
+    private static func resolveTierColors(spec: FrostDrawSpec) -> [Color] {
+        if !spec.isDarkSurface && !spec.isBrightAccentButton {
+            return spec.ledAccentColor == nil
+                ? WinterFrostConstants.lightNeutralTierColors
+                : WinterFrostConstants.lightColoredTierColors
+        }
+        let coldRGBA = spec.isBrightAccentButton ? .white : WinterFrostConstants.frostIceDark
+        let innerRGBA = resolveDarkInnerRGBA(spec: spec)
+        let surfaceScale = spec.isBrightAccentButton ? 1.28 : 1.0
+        return (0..<4).map { idx in
+            let tint = WinterFrostConstants.tierTints[idx]
+            let alpha = WinterFrostConstants.tierAlphas[idx] * surfaceScale
+            return coldRGBA.lerp(to: innerRGBA, fraction: tint).swiftUIColor(alpha: alpha)
+        }
+    }
+
+    private static func resolveDarkInnerRGBA(spec: FrostDrawSpec) -> RGBA {
+        if spec.isBrightAccentButton { return .white }
+        if let ledAccentColor = spec.ledAccentColor {
+            let ledRGBA = RGBA(color: ledAccentColor)
+            let refracted = ledRGBA.lerp(to: .white, fraction: 0.36)
+            return WinterFrostConstants.frostBaseIceDark.lerp(to: refracted, fraction: 0.78)
+        }
+        return WinterFrostConstants.frostInnerDark
     }
 
     private static func populateCorner(
@@ -471,7 +667,11 @@ private enum WinterPixelFrostRenderer {
             let stepY = slope == 1 ? 0.5 : 1.0
             let randScale = 0.55 + 0.55 * rng.nextUnitFloat()
             let maxSteps = min(
-                max(Int((baseSteps * corner.weight * Double(WinterFrostConstants.frostReachScale) * (1.0 - t * 0.68) * randScale).rounded()), 2),
+                max(
+                    Int((baseSteps * corner.weight * Double(WinterFrostConstants.frostReachScale)
+                        * (1.0 - t * 0.68) * randScale).rounded()),
+                    2
+                ),
                 11
             )
 
@@ -508,30 +708,10 @@ private enum WinterPixelFrostRenderer {
         return 3
     }
 
-    private static func resolveColdRGBA(spec: FrostDrawSpec) -> RGBA {
-        if spec.isBrightAccentButton { return .white }
-        return spec.isDarkSurface ? WinterFrostConstants.frostIceDark : WinterFrostConstants.frostIceLight
-    }
-
-    private static func resolveInnerRGBA(spec: FrostDrawSpec) -> RGBA {
-        if spec.isBrightAccentButton { return .white }
-        if let ledAccentColor = spec.ledAccentColor {
-            let baseIce = spec.isDarkSurface ? WinterFrostConstants.frostBaseIceDark : WinterFrostConstants.frostBaseIceLight
-            let ledRGBA = RGBA(color: ledAccentColor)
-            let refracted = spec.isDarkSurface
-                ? ledRGBA.lerp(to: .white, fraction: 0.36)
-                : ledRGBA.lerp(to: WinterFrostConstants.frostNavyMix, fraction: 0.18)
-            return baseIce.lerp(to: refracted, fraction: 0.78)
-        }
-        return spec.isDarkSurface ? WinterFrostConstants.frostInnerDark : WinterFrostConstants.frostInnerLight
-    }
-
     private static func strokeFrostRim(
         in context: inout GraphicsContext,
         spec: FrostDrawSpec,
-        cornerRadius: CGFloat,
-        coldRGBA: RGBA,
-        innerRGBA: RGBA
+        cornerRadius: CGFloat
     ) {
         let inset = WinterFrostConstants.rimInset
         let rimRect = CGRect(
@@ -541,13 +721,24 @@ private enum WinterPixelFrostRenderer {
             height: max(spec.size.height - inset * 2, 0)
         )
         let rimPath = Path(roundedRect: rimRect, cornerRadius: max(cornerRadius - inset, 0))
-        let rimAlpha = (spec.isBrightAccentButton ? 0.56 : 0.34) * WinterFrostConstants.rimMultiplier
-        let gradient = Gradient(stops: [
-            .init(color: coldRGBA.swiftUIColor(alpha: rimAlpha * 0.45), location: 0.0),
-            .init(color: innerRGBA.swiftUIColor(alpha: rimAlpha * 0.14), location: 0.35),
-            .init(color: innerRGBA.swiftUIColor(alpha: rimAlpha * 0.14), location: 0.65),
-            .init(color: coldRGBA.swiftUIColor(alpha: rimAlpha), location: 1.0)
-        ])
+        let gradient: Gradient
+        if !spec.isDarkSurface && !spec.isBrightAccentButton {
+            gradient = Gradient(stops: [
+                .init(color: Color.white.opacity(0.35), location: 0.0),
+                .init(color: WinterFrostConstants.lightRimMidColor.opacity(0.38), location: 0.5),
+                .init(color: Color.white.opacity(0.72), location: 1.0)
+            ])
+        } else {
+            let coldRGBA = spec.isBrightAccentButton ? .white : WinterFrostConstants.frostIceDark
+            let innerRGBA = resolveDarkInnerRGBA(spec: spec)
+            let rimAlpha = (spec.isBrightAccentButton ? 0.56 : 0.34) * WinterFrostConstants.rimMultiplier
+            gradient = Gradient(stops: [
+                .init(color: coldRGBA.swiftUIColor(alpha: rimAlpha * 0.45), location: 0.0),
+                .init(color: innerRGBA.swiftUIColor(alpha: rimAlpha * 0.14), location: 0.35),
+                .init(color: innerRGBA.swiftUIColor(alpha: rimAlpha * 0.14), location: 0.65),
+                .init(color: coldRGBA.swiftUIColor(alpha: rimAlpha), location: 1.0)
+            ])
+        }
         context.stroke(
             rimPath,
             with: .linearGradient(gradient, startPoint: .zero, endPoint: CGPoint(x: spec.size.width, y: spec.size.height)),

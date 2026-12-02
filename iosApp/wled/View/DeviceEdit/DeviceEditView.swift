@@ -32,7 +32,7 @@ struct DeviceEditView: View {
                 ) {
                     DeviceInfoTwoRows(device: device)
                 }
-                .padding(.top, activeHolidayTheme == .winterHolidays ? 5 : 0)
+                .padding(.top, activeHolidayTheme == .winterHolidays ? 8 : 0)
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
             }
