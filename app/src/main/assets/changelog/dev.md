@@ -1,14 +1,14 @@
 ### Holiday Themes
-Celebrate the season right inside the app with festive accents, twinkling header lights, falling pixel snow with snowdrifts and subtle frosted corners for the Winter Holidays, and fireworks for New Year. Toggle Holiday Themes or pick an override anytime in Settings.
+Festive accents, twinkling header lights, Winter Holiday snow and frost, and New Year fireworks. Watch falling pixel snow settle into snowdrifts and frosted corners, or toggle Holiday Themes and pick an override anytime in Settings.
 
 ### Sound Sync (Beta)
-Turn your phone into a live audio-reactive controller for your WLED strips over UDP Sound Sync, even in the background with a live notification for quick controls. Pick which target devices receive unicast audio (with automatic per-device UDP port detection and warnings if a strip is not ready to receive), see at a glance which devices are receiving audio, fine-tune gain, Automatic Gain Control presets, squelch, and Unicast/Multicast delivery with a custom multicast UDP port, then enable Sound Sync (Beta) in Settings to try it early.
+Turn your phone into a live audio-reactive WLED controller over UDP Sound Sync, even in the background. Control playback from a live notification, pick target devices with automatic per-device UDP port detection and readiness warnings, and see which strips are receiving audio at a glance. Fine-tune gain, Automatic Gain Control presets, squelch, and Unicast or Multicast delivery, then enable Sound Sync (Beta) in Settings to try it early.
 
 ### Firmware Version Browser
-Take full control over what runs on your strips. Open Edit Device and tap Other Versions & Sources to browse Stable and Beta releases from Official WLED, QuinLED, and MoonModules, read release notes, pick your exact board binary, and install or downgrade to any version.
+Browse and install Official WLED, QuinLED, and MoonModules releases right from Edit Device. Tap Other Versions & Sources to switch between Stable and Beta releases, read release notes, pick your exact board binary, and upgrade or downgrade anytime.
 
 ### Compact 1x1 Widgets & Reconfiguration
-Shrink home screen widgets down to a compact 1x1 power tile right alongside your app icons, or long-press any widget and tap edit to switch it to another device without re-adding it.
+Shrink widgets to a 1x1 power tile, or edit any widget to switch devices without re-adding it.
 
 ### Other Improvements & Fixes
 - Added an Install Anyway option when WLED 0.15+ rejects custom or fork firmware validation during OTA updates.

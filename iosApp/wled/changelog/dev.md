@@ -1,11 +1,11 @@
 ### Holiday Themes
-Celebrate the season right inside the app with festive accents, twinkling header lights, falling pixel snow with snowdrifts and subtle frosted corners for the Winter Holidays, and fireworks for New Year. Toggle Holiday Themes or pick an override anytime in Settings.
+Celebrate the season with festive accents, twinkling header lights, Winter Holiday snow and frost, and New Year fireworks. Watch falling pixel snow settle into snowdrifts and frosted corners, or toggle Holiday Themes and pick an override anytime in Settings.
 
 ### Sound Sync (Beta)
-Turn your WLED strips into a live music visualizer over UDP Sound Sync, even in the background or with the screen locked, complete with a Lock Screen and Dynamic Island Live Activity. Pick which target devices receive audio (with automatic per-device UDP port detection and warnings if a strip is not ready to receive), see at a glance which devices are receiving audio, and fine-tune gain, Automatic Gain Control presets, and squelch, then enable Sound Sync (Beta) in Settings to try it early.
+Turn your WLED strips into a live music visualizer over UDP Sound Sync, even in the background or with the screen locked, complete with a Lock Screen and Dynamic Island Live Activity. Pick target devices with automatic per-device UDP port detection and readiness warnings, see at a glance which strips are receiving audio, and fine-tune gain, Automatic Gain Control presets, and squelch. Enable Sound Sync (Beta) in Settings to try it early.
 
 ### Firmware Version Browser
-Take full control over what runs on your strips. Open Edit Device and tap Other Versions & Sources to browse Stable and Beta releases from Official WLED, QuinLED, and MoonModules, read release notes, pick your exact board binary, and install or downgrade to any version.
+Browse and install Official WLED, QuinLED, and MoonModules releases right from Edit Device. Tap Other Versions & Sources to switch between Stable and Beta releases, read release notes, pick your exact board binary, and upgrade or downgrade anytime.
 
 ### Other Improvements
 - Added an Install Anyway option when WLED 0.15+ rejects custom or fork firmware validation during OTA updates.
