@@ -453,6 +453,7 @@ private extension SoundSyncViewModelTests {
         let observeTask = Task {
             await viewModel.observe()
         }
+        defer { observeTask.cancel() }
         try await waitUntil(condition)
         await manager.finishStream()
         await observeTask.value
