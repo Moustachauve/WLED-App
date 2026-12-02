@@ -7,22 +7,31 @@ enum CardStyle {
     case warning
 }
 
+enum CardBorder {
+    case none
+    case tint(lineWidth: CGFloat = 1.5)
+    case color(Color, lineWidth: CGFloat = 1.5)
+}
+
 struct Card<Content: View>: View {
     @Environment(\.activeHolidayTheme) private var activeHolidayTheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorScheme) private var colorScheme
     let style: CardStyle
+    let border: CardBorder
     let winterSeed: Int
     let winterLedColor: Color?
     @ViewBuilder let content: () -> Content
 
     init(
         style: CardStyle = .default,
+        border: CardBorder = .none,
         winterSeed: Int = 1,
         winterLedColor: Color? = nil,
         @ViewBuilder content: @escaping () -> Content
     ) {
         self.style = style
+        self.border = border
         self.winterSeed = winterSeed
         self.winterLedColor = winterLedColor
         self.content = content
@@ -37,9 +46,11 @@ struct Card<Content: View>: View {
         activeHolidayTheme == .winterHolidays
     }
 
-    private var isWarningCard: Bool {
-        if case .warning = style { return true }
-        return false
+    private var resolvedBorder: CardBorder {
+        if case .none = border, case .warning = style {
+            return .color(.red.opacity(0.5), lineWidth: 1.5)
+        }
+        return border
     }
 
     var body: some View {
@@ -51,15 +62,8 @@ struct Card<Content: View>: View {
         .background(backgroundView)
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .overlay {
-            if isWarningCard {
-                RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(.red.opacity(0.5), lineWidth: 1.5)
-            } else if isHolidayDeviceCard && !isWinterHolidays {
-                RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(
-                        Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.08),
-                        lineWidth: 0.75
-                    )
+            if !isWinterHolidays {
+                nonWinterBorderOverlay
             }
         }
         .overlay {
@@ -67,8 +71,29 @@ struct Card<Content: View>: View {
                 WinterPixelCardDecorationOverlay(
                     seed: winterSeed,
                     cornerRadius: 12,
+                    border: resolvedBorder,
                     ledAccentColor: winterLedColor
                 )
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var nonWinterBorderOverlay: some View {
+        switch resolvedBorder {
+        case .tint(let lineWidth):
+            RoundedRectangle(cornerRadius: 12)
+                .strokeBorder(.tint, lineWidth: lineWidth)
+        case .color(let color, let lineWidth):
+            RoundedRectangle(cornerRadius: 12)
+                .strokeBorder(color, lineWidth: lineWidth)
+        case .none:
+            if isHolidayDeviceCard {
+                RoundedRectangle(cornerRadius: 12)
+                    .strokeBorder(
+                        Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.08),
+                        lineWidth: 0.75
+                    )
             }
         }
     }

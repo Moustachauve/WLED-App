@@ -27,6 +27,7 @@ struct DeviceListItemView: View {
 
         Card(
             style: .device(color: backgroundColor),
+            border: isSelected ? .color(fixedDeviceColor, lineWidth: DeviceSelectionStyle.Style.selectedBorderWidth) : .none,
             winterSeed: winterSeed,
             winterLedColor: winterLedColor
         ) {

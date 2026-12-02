@@ -326,6 +326,7 @@ private struct FrostDrawSpec {
     let cornerRadius: CGFloat
     let seed: Int
     let isDark: Bool
+    let border: CardBorder
     let ledAccentColor: Color?
 }
 
@@ -415,7 +416,7 @@ private enum WinterPixelFrostRenderer {
         for tierIdx in stride(from: 3, through: 0, by: -1) {
             context.fill(tierPaths[tierIdx], with: .color(tierColors[tierIdx]))
         }
-        strokeFrostRim(in: &context, spec: spec, cornerRadius: clampedR)
+        strokeCardBorderOrRim(in: &context, spec: spec, cornerRadius: clampedR)
     }
 
     private static func resolveTierColors(spec: FrostDrawSpec) -> [Color] {
@@ -537,6 +538,40 @@ private enum WinterPixelFrostRenderer {
         return 3
     }
 
+    private static func strokeCardBorderOrRim(
+        in context: inout GraphicsContext,
+        spec: FrostDrawSpec,
+        cornerRadius: CGFloat
+    ) {
+        switch spec.border {
+        case .tint(let lineWidth):
+            strokeInsetBorder(in: &context, size: spec.size, cornerRadius: cornerRadius, lineWidth: lineWidth, shading: .style(.tint))
+        case .color(let color, let lineWidth):
+            strokeInsetBorder(in: &context, size: spec.size, cornerRadius: cornerRadius, lineWidth: lineWidth, shading: .color(color))
+        case .none:
+            strokeFrostRim(in: &context, spec: spec, cornerRadius: cornerRadius)
+        }
+    }
+
+    private static func strokeInsetBorder(
+        in context: inout GraphicsContext,
+        size: CGSize,
+        cornerRadius: CGFloat,
+        lineWidth: CGFloat,
+        shading: GraphicsContext.Shading
+    ) {
+        guard lineWidth > 0 else { return }
+        let inset = lineWidth * 0.5
+        let rect = CGRect(
+            x: inset,
+            y: inset,
+            width: max(size.width - lineWidth, 0),
+            height: max(size.height - lineWidth, 0)
+        )
+        let path = Path(roundedRect: rect, cornerRadius: max(cornerRadius - inset, 0))
+        context.stroke(path, with: shading, lineWidth: lineWidth)
+    }
+
     private static func strokeFrostRim(
         in context: inout GraphicsContext,
         spec: FrostDrawSpec,
@@ -576,11 +611,12 @@ private enum WinterPixelFrostRenderer {
     }
 }
 
-/// Single non-interactive Canvas overlay drawing both corner pixel frost and the top pixel snowbank.
+/// Single non-interactive Canvas overlay drawing corner pixel frost, card border, and top snowbank.
 struct WinterPixelCardDecorationOverlay: View {
     @Environment(\.colorScheme) private var colorScheme
     let seed: Int
     let cornerRadius: CGFloat
+    var border: CardBorder = .none
     let ledAccentColor: Color?
 
     var body: some View {
@@ -600,6 +636,7 @@ struct WinterPixelCardDecorationOverlay: View {
                     cornerRadius: cornerRadius,
                     seed: seed &* 31 &+ 7,
                     isDark: isDark,
+                    border: border,
                     ledAccentColor: effectiveLedColor
                 )
             )

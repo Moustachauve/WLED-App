@@ -11,6 +11,7 @@ struct DeviceInfoCard<Leading: View, Trailing: View>: View {
     var body: some View {
         Card(
             style: .device(color: device.currentColor),
+            border: isSelected ? .tint(lineWidth: 1.5) : .none,
             winterSeed: WinterFrostSeed.from(device.device.macAddress),
             winterLedColor: device.isOnline ? device.currentColor : nil
         ) {
@@ -18,12 +19,6 @@ struct DeviceInfoCard<Leading: View, Trailing: View>: View {
                 leading()
                 DeviceInfoTwoRows(device: device, showWebsocketStatus: showWebsocketStatus)
                 trailing()
-            }
-        }
-        .overlay {
-            if isSelected {
-                RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(.tint, lineWidth: 1.5)
             }
         }
     }
