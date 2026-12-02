@@ -24,6 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       ios: ${{ steps.filter.outputs.ios }}
+      shared: ${{ steps.filter.outputs.shared }}
     steps:
       - name: Checkout code
         if: github.event_name == 'pull_request'
@@ -36,11 +37,17 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" != "pull_request" ]; then
             echo "ios=true" >> "$GITHUB_OUTPUT"
+            echo "shared=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           CHANGED=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
           echo "Changed files:"
           echo "$CHANGED"
+          if echo "$CHANGED" | grep -qE '^(shared/|gradle/|build\.gradle\.kts$|settings\.gradle\.kts$|gradle\.properties$|gradlew$)'; then
+            echo "shared=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "shared=false" >> "$GITHUB_OUTPUT"
+          fi
           if echo "$CHANGED" | grep -qE '^(iosApp/|shared/|gradle/|build\.gradle\.kts$|settings\.gradle\.kts$|gradle\.properties$|gradlew$|\.github/workflows/check\.yml$)'; then
             echo "ios=true" >> "$GITHUB_OUTPUT"
           else
@@ -122,7 +129,17 @@ jobs:
         with:
           xcode-version: '27.2'
 
+      # Exact-match cache for the assembled Shared.xcframework so iosApp-only PRs
+      # can skip JDK setup, ~/.konan restore, Gradle setup, and Kotlin/Native linking.
+      - name: Cache Shared XCFramework
+        id: xcframework-cache
+        uses: actions/cache@v6
+        with:
+          path: shared/build/XCFrameworks/Shared.xcframework
+          key: ${{ runner.os }}-xcode27.2-shared-xcframework-${{ hashFiles('shared/src/commonMain/**', 'shared/src/iosMain/**', 'shared/build.gradle.kts', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', 'build.gradle.kts', 'settings.gradle.kts', 'gradle.properties') }}
+
       - name: Set up JDK 17
+        if: needs.changes.outputs.shared == 'true' || steps.xcframework-cache.outputs.cache-hit != 'true'
         uses: actions/setup-java@v6
         with:
           java-version: '17'
@@ -131,6 +148,7 @@ jobs:
       # ~/.konan only depends on the Kotlin version, so key on that instead of the
       # whole version catalog to avoid re-uploading it on every dependency bump.
       - name: Resolve Kotlin version
+        if: needs.changes.outputs.shared == 'true' || steps.xcframework-cache.outputs.cache-hit != 'true'
         id: kotlin
         run: |
           VERSION=$(grep -E '^kotlin[[:space:]]*=' gradle/libs.versions.toml | sed -E 's/.*"([^"]+)".*/\1/')
@@ -141,6 +159,7 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Cache Kotlin/Native toolchain
+        if: needs.changes.outputs.shared == 'true' || steps.xcframework-cache.outputs.cache-hit != 'true'
         uses: actions/cache@v6
         with:
           path: ~/.konan
@@ -148,7 +167,33 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-konan-
 
+      - name: Setup Gradle
+        if: needs.changes.outputs.shared == 'true' || steps.xcframework-cache.outputs.cache-hit != 'true'
+        uses: gradle/actions/setup-gradle@v6.4.1
+        with:
+          cache-read-only: ${{ github.event.pull_request.head.repo.fork == true }}
+
+      # PRs skip the device slice to save compile time; pushes to dev/main build both
+      # slices in the same Gradle invocation so the device framework is verified without
+      # starting a second Gradle daemon. Always debug: release builds run in release.yml.
+      - name: Run iOS unit tests & Assemble XCFramework
+        if: needs.changes.outputs.shared == 'true' || steps.xcframework-cache.outputs.cache-hit != 'true'
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            if [ "${{ steps.xcframework-cache.outputs.cache-hit }}" = "true" ]; then
+              ./gradlew :shared:iosSimulatorArm64Test :shared:linkDebugFrameworkIosArm64
+            else
+              ./gradlew :shared:iosSimulatorArm64Test :shared:assembleSharedDebugXCFramework
+            fi
+          elif [ "${{ steps.xcframework-cache.outputs.cache-hit }}" = "true" ]; then
+            ./gradlew -Pwled.ios.simulatorOnly=true :shared:iosSimulatorArm64Test
+          else
+            ./gradlew -Pwled.ios.simulatorOnly=true :shared:iosSimulatorArm64Test :shared:assembleSharedDebugXCFramework
+          fi
+          ./gradlew --stop
+
       - name: Cache Swift packages
+        id: spm-cache
         uses: actions/cache@v6
         with:
           path: iosApp/build/SourcePackages
@@ -156,28 +201,45 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-spm-
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6.4.1
-        with:
-          cache-read-only: ${{ github.event.pull_request.head.repo.fork == true }}
-
-      # CI only runs on the simulator, so skip building the device slice here.
-      # Always debug: release XCFrameworks are built by release.yml.
-      - name: Run iOS unit tests & Assemble XCFramework
+      # SwiftLint already runs with --strict in the dedicated lint-ios job, so skip
+      # compiling and executing the SwiftLint SPM build tool plugin during xcodebuild.
+      - name: Disable SwiftLint build tool plugin
         run: |
-          ./gradlew -Pwled.ios.simulatorOnly=true :shared:iosSimulatorArm64Test :shared:assembleSharedDebugXCFramework
-          ./gradlew --stop
+          python3 - <<'PY'
+          import pathlib, re, sys
+          pbxproj = pathlib.Path("iosApp/wled.xcodeproj/project.pbxproj")
+          text = pbxproj.read_text(encoding="utf-8")
+          match = re.search(
+              r'([0-9A-F]{24}) /\* PBXTargetDependency \*/ = \{\s*isa = PBXTargetDependency;\s*productRef = [0-9A-F]{24} /\* SwiftLintBuildToolPlugin \*/;\s*\};',
+              text,
+          )
+          if not match:
+              print("SwiftLintBuildToolPlugin target dependency not found; continuing without change.")
+              sys.exit(0)
+          dep_id = match.group(1)
+          updated, count = re.subn(rf'^[ \t]*{dep_id} /\* PBXTargetDependency \*/,\r?\n', '', text, flags=re.MULTILINE)
+          if count != 1:
+              print(f"::error::Expected to remove 1 SwiftLintBuildToolPlugin dependency entry, removed {count}.")
+              sys.exit(1)
+          pbxproj.write_text(updated, encoding="utf-8")
+          print(f"Disabled SwiftLintBuildToolPlugin target dependency ({dep_id}) for CI test build.")
+          PY
 
       - name: Build and Test iOS App
         run: |
           DEST=$(xcrun simctl list devices available | grep -m1 "iPhone " | sed -E 's/^[[:space:]]*(iPhone [^()]+).*/platform=iOS Simulator,name=\1/' | xargs)
           echo "Selected destination: $DEST"
+          SPM_ARGS=(-onlyUsePackageVersionsFromResolvedFile)
+          if [ "${{ steps.spm-cache.outputs.cache-hit }}" = "true" ]; then
+            SPM_ARGS+=(-disableAutomaticPackageResolution)
+          fi
           SKIP_KMP_BUILD=1 xcodebuild test \
             -project iosApp/wled.xcodeproj \
             -scheme wled \
             -destination "$DEST" \
             -resultBundlePath iosApp/build/TestResults.xcresult \
             -clonedSourcePackagesDirPath iosApp/build/SourcePackages \
+            "${SPM_ARGS[@]}" \
             -skipPackagePluginValidation \
             -skipMacroValidation \
             -parallel-testing-enabled NO \
@@ -185,14 +247,10 @@ jobs:
             -retry-tests-on-failure \
             -test-iterations 2 \
             COMPILER_INDEX_STORE_ENABLE=NO \
+            ENABLE_DEBUG_DYLIB=NO \
             ONLY_ACTIVE_ARCH=YES \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO
-
-      # PRs skip the device slice; still make sure it compiles once merged.
-      - name: Compile iOS device framework
-        if: github.event_name != 'pull_request'
-        run: ./gradlew :shared:linkDebugFrameworkIosArm64
 
       - name: Upload iOS Test Results
         if: always()
