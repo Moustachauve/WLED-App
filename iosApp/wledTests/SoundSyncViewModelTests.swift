@@ -226,7 +226,7 @@ struct SoundSyncViewModelTests {
         await viewModel.stop()
     }
 
-    @Test func startFetchesPerDevicePortAndPassesCustomPortTarget() async throws {
+    @Test func startFetchesPerDevicePortAndUpdatesTargetLive() async throws {
         let host = "soundsync-port-\(UUID().uuidString.lowercased()).test"
         StubURLProtocol.register(
             .http(statusCode: 200, body: #"{"um":{"AudioReactive":{"enabled":true,"sync":{"port":12345,"mode":2}}}}"#),
@@ -242,9 +242,37 @@ struct SoundSyncViewModelTests {
         await viewModel.start()
 
         #expect(viewModel.isRunning)
+        try await waitUntil {
+            await manager.lastStartedTargets == [SoundSyncTarget(address: host, port: 12345)]
+        }
         #expect(viewModel.incompatibleSelectedDevices.isEmpty)
-        #expect(await manager.lastStartedTargets == [SoundSyncTarget(address: host, port: 12345)])
         await viewModel.stop()
+    }
+
+    @Test func recheckTargetConfigsBypassesFreshCacheAndClearsResolvedWarnings() async throws {
+        let host = "soundsync-recheck-\(UUID().uuidString.lowercased()).test"
+        StubURLProtocol.register(
+            .http(statusCode: 200, body: #"{"um":{"AudioReactive":{"enabled":true,"sync":{"port":11988,"mode":2}}}}"#),
+            for: host
+        )
+        let device = Shared.Device(macAddress: "01", address: host, isHidden: false, originalName: "Desk")
+        try await database.insertDevicesAndSetStatuses([(device, .connected)])
+
+        let viewModel = makeViewModel(manager: FakeSoundSyncManager())
+        viewModel.setSelectedDeviceMacs(["01"])
+
+        await viewModel.refreshTargetConfigs()
+        #expect(viewModel.deviceConfigs["01"]?.port == 11988)
+
+        StubURLProtocol.register(
+            .http(statusCode: 200, body: #"{"um":{"AudioReactive":{"enabled":true,"sync":{"port":12345,"mode":2}}}}"#),
+            for: host
+        )
+        await viewModel.recheckTargetConfigs()
+
+        #expect(viewModel.deviceConfigs["01"]?.port == 12345)
+        #expect(!viewModel.isRecheckingConfigs)
+        #expect(viewModel.incompatibleSelectedDevices.isEmpty)
     }
 
     @Test func refreshTargetConfigsPopulatesWarningsOnlyForOnlineSelectedDevices() async throws {

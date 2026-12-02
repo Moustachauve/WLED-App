@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -252,10 +253,14 @@ class SoundSyncManager(
     }
 
     /**
-     * Observes online selected target devices and delivery mode, refreshing `/json/cfg` within
-     * the passive debounce window whenever targets change or come online in Unicast mode.
+     * Observes online selected target devices and delivery mode, refreshing `/json/cfg` whenever
+     * targets change or come online in Unicast mode.
+     *
+     * The first Unicast emission uses [initialMaxAgeMs]; subsequent emissions use
+     * [SoundSyncDeviceConfigService.PASSIVE_FRESHNESS_MS].
      */
-    suspend fun observeTargetConfigs() {
+    suspend fun observeTargetConfigs(initialMaxAgeMs: Long = SoundSyncDeviceConfigService.PASSIVE_FRESHNESS_MS) {
+        var nextMaxAgeMs = initialMaxAgeMs
         combine(
             deviceConnectionManager.soundSyncSelectedOnlineDevices(
                 selectedDeviceMacs = preferencesRepository.soundSyncTargetMacs,
@@ -266,12 +271,36 @@ class SoundSyncManager(
             onlineDevices to sendMode
         }.collectLatest { (onlineDevices, sendMode) ->
             if (sendMode == SoundSyncSendMode.UNICAST && onlineDevices.isNotEmpty()) {
+                val maxAgeMs = nextMaxAgeMs
+                nextMaxAgeMs = SoundSyncDeviceConfigService.PASSIVE_FRESHNESS_MS
                 deviceConfigService.refreshConfigs(
                     devices = onlineDevices,
-                    maxAgeMs = SoundSyncDeviceConfigService.PASSIVE_FRESHNESS_MS,
+                    maxAgeMs = maxAgeMs,
                 )
             }
         }
+    }
+
+    /**
+     * Refreshes `/json/cfg` for currently online selected targets when Unicast mode is active.
+     */
+    suspend fun refreshTargetConfigs(maxAgeMs: Long = SoundSyncDeviceConfigService.PASSIVE_FRESHNESS_MS) {
+        val effectiveSendMode = if (_state.value.isRunning) {
+            _state.value.sendMode
+        } else {
+            preferencesRepository.soundSyncSendMode.first()
+        }
+        if (effectiveSendMode != SoundSyncSendMode.UNICAST) return
+        val onlineSelected = resolveSoundSyncSelectedOnlineDevices(
+            devices = deviceConnectionManager.allDevicesWithState.value,
+            selectedDeviceMacs = preferencesRepository.soundSyncTargetMacs.first(),
+            showHiddenDevices = preferencesRepository.showHiddenDevices.first(),
+        )
+        if (onlineSelected.isEmpty()) return
+        deviceConfigService.refreshConfigs(
+            devices = onlineSelected,
+            maxAgeMs = maxAgeMs,
+        )
     }
 
     @Synchronized
@@ -332,7 +361,7 @@ class SoundSyncManager(
         }
         configRefreshJob?.cancel()
         configRefreshJob = managerScope.launch {
-            observeTargetConfigs()
+            observeTargetConfigs(initialMaxAgeMs = SoundSyncDeviceConfigService.PRE_START_FRESHNESS_MS)
         }
     }
 

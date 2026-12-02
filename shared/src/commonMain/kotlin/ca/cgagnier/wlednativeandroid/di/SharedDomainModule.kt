@@ -24,11 +24,8 @@ internal val sharedDomainModule: Module
         single {
             SoundSyncDeviceConfigService(
                 deviceApiFactory = get(),
-                coroutineScope = get(),
                 ioDispatcher = get(IO_DISPATCHER),
             )
-        } onClose {
-            it?.destroy()
         }
         single {
             DeviceConnectionManager(

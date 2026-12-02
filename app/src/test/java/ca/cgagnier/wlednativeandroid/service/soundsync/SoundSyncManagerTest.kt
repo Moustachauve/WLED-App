@@ -380,7 +380,6 @@ class SoundSyncManagerTest {
         }
         val deviceConfigService = SoundSyncDeviceConfigService(
             deviceApiFactory = deviceApiFactory,
-            coroutineScope = scope,
             ioDispatcher = dispatcher,
             timeProvider = { 100_000L },
         )
@@ -399,7 +398,6 @@ class SoundSyncManagerTest {
         )
         coroutineContext.job.invokeOnCompletion {
             manager.destroy()
-            deviceConfigService.destroy()
             scope.cancel()
         }
         return manager

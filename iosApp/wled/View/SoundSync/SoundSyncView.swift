@@ -56,9 +56,10 @@ struct SoundSyncView: View {
             }
             .onAppear {
                 viewModel.refreshPermissionState()
-                Task {
-                    await viewModel.refreshTargetConfigs()
-                }
+            }
+            .task(id: viewModel.isRunning) {
+                guard !viewModel.isRunning else { return }
+                await viewModel.observeSelectedOnlineDevicesForConfigRefresh()
             }
             .onChange(of: scenePhase) { _, newPhase in
                 if newPhase == .active {
@@ -66,11 +67,6 @@ struct SoundSyncView: View {
                     Task {
                         await viewModel.refreshTargetConfigs()
                     }
-                }
-            }
-            .onChange(of: viewModel.incompatibleSelectedDevices.isEmpty) { _, isEmpty in
-                if isEmpty {
-                    showWarningsSheet = false
                 }
             }
             .sheet(isPresented: $showDevicePicker) {
@@ -89,7 +85,15 @@ struct SoundSyncView: View {
                 )
             }
             .sheet(isPresented: $showWarningsSheet) {
-                SoundSyncWarningsSheet(warnings: viewModel.incompatibleSelectedDevices)
+                SoundSyncWarningsSheet(
+                    warnings: viewModel.incompatibleSelectedDevices,
+                    isRechecking: viewModel.isRecheckingConfigs,
+                    onRecheck: {
+                        Task {
+                            await viewModel.recheckTargetConfigs()
+                        }
+                    }
+                )
             }
         }
     }
@@ -386,7 +390,7 @@ private extension SoundSyncView {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
-            .disabled(!viewModel.canStart || viewModel.isStarting)
+            .disabled(!viewModel.canStart)
         }
     }
 }

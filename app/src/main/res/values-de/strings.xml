@@ -191,6 +191,9 @@
     </plurals>
     <string name="sound_sync_warning_dialog_title">Sound-Sync-Warnungen</string>
     <string name="sound_sync_show_issues">Probleme anzeigen</string>
+    <string name="sound_sync_check_again">Erneut prüfen</string>
+    <string name="sound_sync_no_issues_title">Keine Probleme gefunden</string>
+    <string name="sound_sync_no_issues_message">Alle ausgewählten Geräte sind bereit, Sound Sync zu empfangen.</string>
     <string name="sound_sync_issue_audio_reactive_missing">Die Firmware dieses Geräts enthält kein AudioReactive.</string>
     <string name="sound_sync_issue_audio_reactive_disabled">AudioReactive ist in den Usermod-Einstellungen dieses Geräts deaktiviert.</string>
     <string name="sound_sync_issue_sync_disabled">AudioReactive ist aktiviert, aber UDP Sound Sync ist deaktiviert.</string>
