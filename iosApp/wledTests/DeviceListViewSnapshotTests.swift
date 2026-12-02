@@ -61,8 +61,13 @@ struct DeviceListViewSnapshotTests {
         column: UInt = #column
     ) async throws {
         let viewModel = try await makePopulatedViewModel(date: date)
-        let view = DeviceListView(viewModel: viewModel, isBetaBuild: false)
-            .environment(\.holidayAnimationStaticTime, 2.4)
+        let view = DeviceListView(
+            viewModel: viewModel,
+            changelogViewModel: ChangelogViewModel(database: database),
+            database: database,
+            isBetaBuild: false
+        )
+        .environment(\.holidayAnimationStaticTime, 2.4)
 
         assertSnapshot(
             of: view,

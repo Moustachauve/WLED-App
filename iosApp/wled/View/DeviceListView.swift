@@ -504,6 +504,7 @@ struct ConfirmDeleteDeviceDialog: View {
                     .font(.title3.bold())
 
                 DeviceInfoCard(device: device)
+                    .winterHolidayCardTopPadding()
 
                 HStack {
                     Spacer()
@@ -533,8 +534,14 @@ struct ConfirmDeleteDeviceDialog: View {
             .padding()
             .glassEffect(.regular, in: .rect(cornerRadius: 24))
         } else {
-            Card(content: content)
-                .shadow(radius: 20)
+            VStack(alignment: .leading, spacing: 8) {
+                content()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding()
+            .background(Color(UIColor.secondarySystemBackground))
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .shadow(radius: 20)
         }
     }
 }

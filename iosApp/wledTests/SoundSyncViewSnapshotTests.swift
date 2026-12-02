@@ -24,10 +24,19 @@ struct SoundSyncViewSnapshotTests {
         try await assertSoundSyncSnapshot(style: .dark)
     }
 
+    @Test func testSoundSyncWinterHolidaysLightSnapshot() async throws {
+        try await assertSoundSyncSnapshot(style: .light, holidayTheme: .winterHolidays)
+    }
+
+    @Test func testSoundSyncWinterHolidaysDarkSnapshot() async throws {
+        try await assertSoundSyncSnapshot(style: .dark, holidayTheme: .winterHolidays)
+    }
+
     // MARK: - Helpers
 
     private func assertSoundSyncSnapshot(
         style: UIUserInterfaceStyle,
+        holidayTheme: HolidayTheme? = nil,
         fileID: StaticString = #fileID,
         file: StaticString = #filePath,
         testName: String = #function,
@@ -61,6 +70,9 @@ struct SoundSyncViewSnapshotTests {
         viewModel.selectedDeviceMacs = ["aabbccddeeff", "112233445566"]
         await viewModel.refreshTargetConfigs()
         let view = SoundSyncView(viewModel: viewModel)
+            .environment(\.activeHolidayTheme, holidayTheme)
+            .environment(\.holidayAnimationStaticTime, 2.4)
+            .tint(holidayTheme?.accentColor)
 
         let deviceConfig = ViewImageConfig(
             safeArea: ViewImageConfig.iPhone13Pro.safeArea,

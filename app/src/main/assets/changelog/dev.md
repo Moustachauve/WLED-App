@@ -1,5 +1,5 @@
 ### Holiday Themes
-Celebrate the season right inside the app with festive accents, twinkling header lights, falling snow for the Winter Holidays, and fireworks for New Year. Toggle Holiday Themes or pick an override anytime in Settings.
+Celebrate the season right inside the app with festive accents, twinkling header lights, falling pixel snow with snowdrifts and subtle frosted corners for the Winter Holidays, and fireworks for New Year. Toggle Holiday Themes or pick an override anytime in Settings.
 
 ### Sound Sync (Beta)
 Turn your phone into a live audio-reactive controller for your WLED strips over UDP Sound Sync, even in the background with a live notification for quick controls. Pick which target devices receive unicast audio (with automatic per-device UDP port detection and warnings if a strip is not ready to receive), see at a glance which devices are receiving audio, fine-tune gain, Automatic Gain Control presets, squelch, and Unicast/Multicast delivery with a custom multicast UDP port, then enable Sound Sync (Beta) in Settings to try it early.

@@ -10,6 +10,7 @@ actor FakeSoundSyncManager: SoundSyncManaging {
     private let requestPermissionResult: Bool
     private let startResult: Bool
     private var stateContinuation: AsyncStream<SoundSyncState>.Continuation?
+    private var isStreamFinished = false
     private(set) var startCallCount = 0
     private(set) var lastStartedTargets: [SoundSyncTarget] = []
 
@@ -34,8 +35,12 @@ actor FakeSoundSyncManager: SoundSyncManaging {
             of: SoundSyncState.self,
             bufferingPolicy: .bufferingNewest(1)
         )
-        continuation.yield(state)
-        stateContinuation = continuation
+        if isStreamFinished {
+            continuation.finish()
+        } else {
+            continuation.yield(state)
+            stateContinuation = continuation
+        }
         return stream
     }
 
@@ -101,6 +106,7 @@ actor FakeSoundSyncManager: SoundSyncManaging {
     }
 
     func finishStream() {
+        isStreamFinished = true
         stateContinuation?.finish()
     }
 }

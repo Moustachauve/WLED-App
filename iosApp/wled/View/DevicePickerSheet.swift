@@ -14,6 +14,7 @@ struct DevicePickerSheet: View {
     let selectionMode: DevicePickerSelectionMode
     let title: LocalizedStringKey
 
+    @Environment(\.activeHolidayTheme) private var activeHolidayTheme
     @Environment(\.dismiss) private var dismiss
     @State private var draftSelection: Set<String> = []
 
@@ -181,7 +182,12 @@ struct DevicePickerSheet: View {
             .accessibilityAddTraits(isSelected ? .isSelected : [])
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+            .listRowInsets(EdgeInsets(
+                top: WinterFrostLayout.cardTopPadding(for: activeHolidayTheme, baseTop: 4),
+                leading: 16,
+                bottom: 4,
+                trailing: 16
+            ))
         }
     }
 

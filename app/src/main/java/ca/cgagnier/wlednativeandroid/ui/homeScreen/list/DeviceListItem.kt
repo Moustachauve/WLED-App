@@ -61,7 +61,10 @@ import ca.cgagnier.wlednativeandroid.ui.components.DeviceInfoTwoRows
 import ca.cgagnier.wlednativeandroid.ui.components.SliderWithLabel
 import ca.cgagnier.wlednativeandroid.ui.theme.DeviceTheme
 import ca.cgagnier.wlednativeandroid.ui.theme.LocalHolidayTheme
+import ca.cgagnier.wlednativeandroid.ui.theme.getColorFromDeviceState
 import ca.cgagnier.wlednativeandroid.ui.theme.holiday.holidayCardContainerColor
+import ca.cgagnier.wlednativeandroid.ui.theme.holiday.winterHolidayCardDecoration
+import ca.cgagnier.wlednativeandroid.ui.theme.holiday.winterHolidayCardTopPadding
 import kotlin.math.roundToInt
 
 private const val SWIPE_TO_TRANSLUCENT_MS = 150
@@ -91,6 +94,8 @@ fun DeviceListItem(
             if (isSelected) MaterialTheme.colorScheme.inversePrimary else MaterialTheme.colorScheme.surfaceContainer
         val animatedCardColor = swipeCardContainerColor(cardColor, swipeToDismissBoxState)
 
+        val ledAccentColor = if (device.isOnline) Color(getColorFromDeviceState(stateInfo?.state)) else null
+
         SwipeBox(
             modifier = modifier,
             device = device,
@@ -99,7 +104,11 @@ fun DeviceListItem(
         ) {
             SelectableCard(
                 modifier = Modifier
-                    .padding(bottom = 6.dp)
+                    .padding(top = winterHolidayCardTopPadding(), bottom = 6.dp)
+                    .winterHolidayCardDecoration(
+                        seed = device.device.macAddress.hashCode(),
+                        ledAccentColor = ledAccentColor,
+                    )
                     .clip(CardDefaults.shape),
                 isSelected = isSelected,
                 colors = CardDefaults.cardColors(
@@ -221,7 +230,7 @@ private fun SwipeBoxBackground(device: DeviceWithState, swipeToDismissBoxState: 
     Box(
         Modifier
             .fillMaxSize()
-            .padding(bottom = 6.dp)
+            .padding(top = winterHolidayCardTopPadding(), bottom = 6.dp)
             .background(color, shape = CardDefaults.shape),
     ) {
         Row(

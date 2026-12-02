@@ -39,6 +39,7 @@ import ca.cgagnier.wlednativeandroid.repository.ThemeSettings
 import ca.cgagnier.wlednativeandroid.ui.theme.holiday.HolidayTopBar
 import ca.cgagnier.wlednativeandroid.ui.theme.holiday.holidayCardColors
 import ca.cgagnier.wlednativeandroid.ui.theme.holiday.holidayParticles
+import ca.cgagnier.wlednativeandroid.ui.theme.holiday.winterHolidayCardDecoration
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -204,7 +205,9 @@ fun ListingOptions(
     setShowOfflineDevicesLast: (Boolean) -> Unit,
 ) {
     Card(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .winterHolidayCardDecoration(seed = 11),
         colors = holidayCardColors(),
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -241,7 +244,9 @@ fun ThemeOptions(currentTheme: ThemeSettings, setTheme: (ThemeSettings) -> Unit 
         Pair(ThemeSettings.Auto, stringResource(R.string.system_default)),
     )
     Card(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .winterHolidayCardDecoration(seed = 12),
         colors = holidayCardColors(),
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -276,7 +281,9 @@ fun HolidayThemeOptions(
         Pair(HolidayTheme.NewYear, stringResource(R.string.holiday_theme_new_year)),
     )
     Card(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .winterHolidayCardDecoration(seed = 13),
         colors = holidayCardColors(),
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -316,7 +323,9 @@ fun HolidayThemeOptions(
 @Composable
 fun BetaOptions(isSoundSyncBetaEnabled: Boolean, setSoundSyncBetaEnabled: (Boolean) -> Unit = {}) {
     Card(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .winterHolidayCardDecoration(seed = 14),
         colors = holidayCardColors(),
     ) {
         Column(modifier = Modifier.padding(12.dp)) {

@@ -10,6 +10,7 @@ import androidx.compose.ui.draw.CacheDrawScope
 import androidx.compose.ui.draw.DrawResult
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -37,6 +38,7 @@ private const val SNOW_MIN_SPEED = 0.045f
 private const val SNOW_SPEED_RANGE = 0.055f
 private const val SNOW_DOT_MIN_RADIUS_DP = 1.4f
 private const val SNOW_DOT_RADIUS_RANGE_DP = 1.8f
+private const val SNOW_SQUARE_SIDE_RATIO = 1.72f
 private const val SNOW_CRYSTAL_MIN_RADIUS_DP = 3.0f
 private const val SNOW_CRYSTAL_RADIUS_RANGE_DP = 3.0f
 private const val SNOW_MIN_SWAY_DP = 6.0f
@@ -216,7 +218,9 @@ private fun DrawScope.drawWinterSnow(timeSeconds: Float, cache: SnowDrawCache) {
         if (SnowField.isCrystal[i]) {
             drawCrystalFlake(center = Offset(x, y), radius = radius, strokeWidth = cache.crystalStrokePx, color = color)
         } else {
-            drawCircle(color = color, radius = radius, center = Offset(x, y))
+            val side = radius * SNOW_SQUARE_SIDE_RATIO
+            val halfSide = side * HALF
+            drawRect(color = color, topLeft = Offset(x - halfSide, y - halfSide), size = Size(side, side))
         }
     }
 }
