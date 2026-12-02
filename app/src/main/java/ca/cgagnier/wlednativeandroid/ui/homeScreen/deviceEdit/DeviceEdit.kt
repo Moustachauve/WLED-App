@@ -74,18 +74,10 @@ import ca.cgagnier.wlednativeandroid.ui.theme.WLEDNativeTheme
 import ca.cgagnier.wlednativeandroid.ui.theme.holiday.HolidayTopBar
 import ca.cgagnier.wlednativeandroid.ui.theme.holiday.holidayCardColors
 import ca.cgagnier.wlednativeandroid.ui.theme.holiday.holidayParticles
-import ca.cgagnier.wlednativeandroid.ui.theme.holiday.winterHolidayButtonDecoration
 import ca.cgagnier.wlednativeandroid.ui.theme.holiday.winterHolidayCardDecoration
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
-
-private const val UPDATE_STATUS_CARD_SEED = 501
-private const val BRANCH_TOGGLE_SEED_BASE = 510
-private const val CHECK_UPDATE_BUTTON_SEED = 520
-private const val UPDATE_DETAILS_BUTTON_SEED = 521
-private const val PILL_CORNER_RADIUS_DP = 20
-private const val CONNECTED_INNER_CORNER_RADIUS_DP = 8
 
 /**
  * ViewModel-aware entry point for the device edit screen.
@@ -312,33 +304,15 @@ private fun BranchSelector(
             horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
         ) {
             options.forEachIndexed { index, option ->
-                val isChecked = option.first == selectedBranch
-                val startCorner = if (isChecked || index == 0) {
-                    PILL_CORNER_RADIUS_DP.dp
-                } else {
-                    CONNECTED_INNER_CORNER_RADIUS_DP.dp
-                }
-                val endCorner = if (isChecked || index == options.lastIndex) {
-                    PILL_CORNER_RADIUS_DP.dp
-                } else {
-                    CONNECTED_INNER_CORNER_RADIUS_DP.dp
-                }
                 ToggleButton(
-                    checked = isChecked,
+                    checked = option.first == selectedBranch,
                     onCheckedChange = { checked -> if (checked) onBranchChange(option.first) },
                     shapes = when (index) {
                         0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
                         options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                         else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                     },
-                    modifier = Modifier
-                        .winterHolidayButtonDecoration(
-                            seed = BRANCH_TOGGLE_SEED_BASE + index,
-                            startCornerRadius = startCorner,
-                            endCornerRadius = endCorner,
-                            isFilledPrimary = isChecked,
-                        )
-                        .semantics { role = Role.RadioButton },
+                    modifier = Modifier.semantics { role = Role.RadioButton },
                 ) {
                     Text(text = option.second)
                 }
@@ -362,7 +336,7 @@ private fun UpdateStatusCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 8.dp)
-            .winterHolidayCardDecoration(seed = UPDATE_STATUS_CARD_SEED),
+            .winterHolidayCardDecoration(seed = 501),
         colors = holidayCardColors(),
     ) {
         Column(
@@ -513,8 +487,7 @@ private fun NoUpdateAvailable(device: DeviceWithState, isCheckingUpdates: Boolea
         enabled = !isCheckingUpdates,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 8.dp)
-            .winterHolidayButtonDecoration(seed = CHECK_UPDATE_BUTTON_SEED),
+            .padding(top = 8.dp),
     ) {
         if (isCheckingUpdates) {
             CircularProgressIndicator(
@@ -567,8 +540,7 @@ private fun UpdateAvailable(device: DeviceWithState, updateTag: String, seeUpdat
         onClick = seeUpdateDetails,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 8.dp)
-            .winterHolidayButtonDecoration(seed = UPDATE_DETAILS_BUTTON_SEED, isFilledPrimary = true),
+            .padding(top = 8.dp),
     ) {
         Text(
             text = stringResource(R.string.see_update_details),

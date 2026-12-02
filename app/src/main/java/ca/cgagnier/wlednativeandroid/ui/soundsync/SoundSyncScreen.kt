@@ -128,7 +128,6 @@ import ca.cgagnier.wlednativeandroid.ui.theme.currentIsDarkTheme
 import ca.cgagnier.wlednativeandroid.ui.theme.holiday.HolidayTopBar
 import ca.cgagnier.wlednativeandroid.ui.theme.holiday.holidayCardColors
 import ca.cgagnier.wlednativeandroid.ui.theme.holiday.holidayParticles
-import ca.cgagnier.wlednativeandroid.ui.theme.holiday.winterHolidayButtonDecoration
 import ca.cgagnier.wlednativeandroid.ui.theme.holiday.winterHolidayCardDecoration
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -141,16 +140,6 @@ private const val BAR_GAP_RATIO = 0.15f
 private const val MAX_PORT_DIGITS = 5
 private const val MAX_DISPLAYED_TARGET_DEVICES = 2
 private const val DISABLED_ALPHA = 0.38f
-private const val DESCRIPTION_CARD_SEED = 21
-private const val ERROR_CARD_SEED = 22
-private const val VISUALIZATION_CARD_SEED = 23
-private const val GAIN_CARD_SEED = 24
-private const val NETWORK_CARD_SEED = 25
-private const val CHANGE_BUTTON_SEED = 201
-private const val START_STOP_BUTTON_SEED = 202
-private const val TOGGLE_BUTTON_SEED_BASE = 300
-private const val PILL_CORNER_RADIUS_DP = 20
-private const val CONNECTED_INNER_CORNER_RADIUS_DP = 8
 
 /**
  * Callbacks invoked from [SoundSyncContent]. Grouped so [SoundSyncContent] stays stateless and
@@ -381,7 +370,7 @@ private fun SoundSyncScrollBody(
 
 @Composable
 private fun DescriptionCard(content: @Composable ColumnScope.() -> Unit) {
-    SoundSyncCard(seed = DESCRIPTION_CARD_SEED, horizontalAlignment = Alignment.CenterHorizontally) {
+    SoundSyncCard(seed = 21, horizontalAlignment = Alignment.CenterHorizontally) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -415,7 +404,7 @@ private fun ErrorCard(error: SoundSyncError) {
         SoundSyncError.PERMISSION_REQUIRED -> R.string.sound_sync_error_permission
         SoundSyncError.CAPTURE_FAILED -> R.string.sound_sync_error_capture
     }
-    SoundSyncCard(seed = ERROR_CARD_SEED) {
+    SoundSyncCard(seed = 22) {
         Text(
             text = stringResource(R.string.sound_sync_error, stringResource(messageResId)),
             style = MaterialTheme.typography.bodyMedium,
@@ -427,7 +416,7 @@ private fun ErrorCard(error: SoundSyncError) {
 @Composable
 private fun SoundSyncCard(
     modifier: Modifier = Modifier,
-    seed: Int = DESCRIPTION_CARD_SEED,
+    seed: Int = 1,
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -465,7 +454,7 @@ private fun SectionDivider() {
 
 @Composable
 private fun GainCard(uiState: SoundSyncUiState, actions: SoundSyncActions) {
-    SoundSyncCard(seed = GAIN_CARD_SEED) {
+    SoundSyncCard(seed = 24) {
         GainSection(
             displayedGain = uiState.displayedGain,
             agcEnabled = uiState.agcEnabled,
@@ -605,19 +594,8 @@ private fun <T> SegmentedModeRow(
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
     ) {
         modes.forEachIndexed { index, mode ->
-            val isChecked = selectedMode == mode
-            val startCorner = if (isChecked || index == 0) {
-                PILL_CORNER_RADIUS_DP.dp
-            } else {
-                CONNECTED_INNER_CORNER_RADIUS_DP.dp
-            }
-            val endCorner = if (isChecked || index == modes.lastIndex) {
-                PILL_CORNER_RADIUS_DP.dp
-            } else {
-                CONNECTED_INNER_CORNER_RADIUS_DP.dp
-            }
             ToggleButton(
-                checked = isChecked,
+                checked = selectedMode == mode,
                 onCheckedChange = { checked -> if (checked) onModeSelected(mode) },
                 shapes = when (index) {
                     0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
@@ -626,12 +604,6 @@ private fun <T> SegmentedModeRow(
                 },
                 modifier = Modifier
                     .weight(1f)
-                    .winterHolidayButtonDecoration(
-                        seed = TOGGLE_BUTTON_SEED_BASE + index,
-                        startCornerRadius = startCorner,
-                        endCornerRadius = endCorner,
-                        isFilledPrimary = isChecked,
-                    )
                     .semantics { role = Role.RadioButton },
             ) {
                 Text(
@@ -723,7 +695,7 @@ private fun NetworkCard(
     onSendModeChanged: (SoundSyncSendMode) -> Unit,
     onPortFocusLost: () -> Unit,
 ) {
-    SoundSyncCard(seed = NETWORK_CARD_SEED) {
+    SoundSyncCard(seed = 25) {
         SendModeSection(
             sendMode = sendMode,
             onSendModeChanged = onSendModeChanged,
@@ -823,7 +795,7 @@ private fun VisualizationCard(latestPacketFlow: StateFlow<UdpSoundSyncPacket>) {
         }
     }
 
-    SoundSyncCard(seed = VISUALIZATION_CARD_SEED) {
+    SoundSyncCard(seed = 23) {
         SectionTitle(stringResource(R.string.sound_sync_fft_visualization))
         Spacer(modifier = Modifier.height(8.dp))
         FftBarChart(
@@ -968,9 +940,7 @@ private fun TargetDevicesSection(
             if (!isMulticast) {
                 OutlinedButton(
                     onClick = onOpenPicker,
-                    modifier = Modifier
-                        .winterHolidayButtonDecoration(seed = CHANGE_BUTTON_SEED)
-                        .clearAndSetSemantics {},
+                    modifier = Modifier.clearAndSetSemantics {},
                 ) {
                     Text(text = actionLabel, maxLines = 1)
                 }
@@ -1268,12 +1238,7 @@ private fun StartStopControls(
             color = MaterialTheme.colorScheme.primary,
         )
         Spacer(modifier = Modifier.height(8.dp))
-        Button(
-            onClick = onStop,
-            modifier = Modifier
-                .fillMaxWidth()
-                .winterHolidayButtonDecoration(seed = START_STOP_BUTTON_SEED, isFilledPrimary = true),
-        ) {
+        Button(onClick = onStop, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.sound_sync_stop))
         }
     } else if (!uiState.hasRecordAudioPermission) {
@@ -1283,12 +1248,7 @@ private fun StartStopControls(
             color = MaterialTheme.colorScheme.error,
         )
         Spacer(modifier = Modifier.height(8.dp))
-        OutlinedButton(
-            onClick = onStart,
-            modifier = Modifier
-                .fillMaxWidth()
-                .winterHolidayButtonDecoration(seed = START_STOP_BUTTON_SEED),
-        ) {
+        OutlinedButton(onClick = onStart, modifier = Modifier.fillMaxWidth()) {
             val buttonTextRes = if (permanentlyDenied) {
                 R.string.sound_sync_open_settings
             } else {
@@ -1300,9 +1260,7 @@ private fun StartStopControls(
         Button(
             onClick = onStart,
             enabled = uiState.canStart,
-            modifier = Modifier
-                .fillMaxWidth()
-                .winterHolidayButtonDecoration(seed = START_STOP_BUTTON_SEED, isFilledPrimary = true),
+            modifier = Modifier.fillMaxWidth(),
         ) {
             Text(stringResource(R.string.sound_sync_start))
         }

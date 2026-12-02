@@ -230,7 +230,7 @@ private fun SwipeBoxBackground(device: DeviceWithState, swipeToDismissBoxState: 
     Box(
         Modifier
             .fillMaxSize()
-            .padding(bottom = 6.dp)
+            .padding(top = winterHolidayCardTopPadding(), bottom = 6.dp)
             .background(color, shape = CardDefaults.shape),
     ) {
         Row(

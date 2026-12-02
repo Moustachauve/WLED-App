@@ -37,6 +37,11 @@ struct Card<Content: View>: View {
         activeHolidayTheme == .winterHolidays
     }
 
+    private var isWarningCard: Bool {
+        if case .warning = style { return true }
+        return false
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             content()
@@ -44,20 +49,12 @@ struct Card<Content: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
         .background(backgroundView)
-        .overlay {
-            if isWinterHolidays {
-                WinterPixelFrostOverlay(
-                    seed: winterSeed,
-                    cornerRadius: 12,
-                    isButton: false,
-                    isFilledPrimary: false,
-                    ledAccentColor: winterLedColor
-                )
-            }
-        }
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .overlay {
-            if isHolidayDeviceCard && !isWinterHolidays {
+            if isWarningCard {
+                RoundedRectangle(cornerRadius: 12)
+                    .strokeBorder(.red.opacity(0.5), lineWidth: 1.5)
+            } else if isHolidayDeviceCard && !isWinterHolidays {
                 RoundedRectangle(cornerRadius: 12)
                     .strokeBorder(
                         Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.08),
@@ -67,7 +64,7 @@ struct Card<Content: View>: View {
         }
         .overlay {
             if isWinterHolidays {
-                WinterPixelSnowCapOverlay(
+                WinterPixelCardDecorationOverlay(
                     seed: winterSeed,
                     cornerRadius: 12,
                     ledAccentColor: winterLedColor

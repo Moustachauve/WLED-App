@@ -17,7 +17,6 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -43,8 +42,6 @@ private const val TWO_PI = (2.0 * PI).toFloat()
 private const val PIXEL_CELL_DP = 2.25f
 private const val SNOW_PIXEL_CELL_DP = 1.75f
 private const val DEFAULT_CARD_CORNER_DP = 12f
-private const val DEFAULT_BUTTON_CORNER_DP = 20f
-private const val DEFAULT_BUTTON_VISUAL_HEIGHT_DP = 40f
 private const val WINTER_CARD_TOP_CLEARANCE_DP = 7.5f
 private const val CELL_OVERLAP_PX = 0.4f
 
@@ -119,18 +116,12 @@ private const val SNOW_SHADOW_LED_TINT = 0.16f
 
 private const val FROST_SEED_MULT = 31
 private const val FROST_SEED_ADD = 7
-private const val BUTTON_SEED_MULT = 17
-private const val BUTTON_SEED_ADD = 3
 private const val FROST_RNG_PRIME = 104729
 private const val FROST_RNG_OFFSET = 37
 private const val FROST_MIN_SIZE_CELLS = 3f
 private const val FROST_RIM_INSET_DP = 0.45f
 private const val FROST_RIM_STROKE_DP = 0.85f
 private const val FROST_REACH_SCALE = 0.84f
-private const val FROST_BUTTON_REACH_X_RATIO = 0.30f
-private const val FROST_BUTTON_REACH_X_MAX_DP = 38f
-private const val FROST_BUTTON_REACH_Y_RATIO = 0.82f
-private const val FROST_BUTTON_REACH_Y_MAX_DP = 24f
 private const val FROST_CARD_REACH_X_RATIO = 0.22f
 private const val FROST_CARD_REACH_X_MAX_DP = 56f
 private const val FROST_CARD_REACH_Y_RATIO = 0.50f
@@ -155,19 +146,13 @@ private const val CARD_CORNER_TL_WEIGHT = 0.08f
 private const val CARD_CORNER_TR_WEIGHT = 0.80f
 private const val CARD_CORNER_BL_WEIGHT = 0.88f
 private const val CARD_CORNER_BR_WEIGHT = 1.00f
-private const val BUTTON_CORNER_TL_WEIGHT = 0.50f
-private const val BUTTON_CORNER_TR_WEIGHT = 0.90f
-private const val BUTTON_CORNER_BL_WEIGHT = 0.86f
-private const val BUTTON_CORNER_BR_WEIGHT = 0.74f
 
-private const val FROST_CRYSTAL_CARD_COUNT = 9
-private const val FROST_CRYSTAL_BUTTON_COUNT = 5
+private const val FROST_CRYSTAL_COUNT = 9
 private const val FROST_CRYSTAL_MAX_COUNT = 11
 private const val FROST_CRYSTAL_T_POW = 1.55f
 private const val FROST_CRYSTAL_START_SPAN = 0.85f
 private const val FROST_CRYSTAL_SLOPES = 3
-private const val FROST_CRYSTAL_CARD_STEPS = 10
-private const val FROST_CRYSTAL_BUTTON_STEPS = 6
+private const val FROST_CRYSTAL_STEPS = 10
 private const val FROST_CRYSTAL_STEP_T_FALLOFF = 0.68f
 private const val FROST_CRYSTAL_STEP_MIN_RAND = 0.55f
 private const val FROST_CRYSTAL_STEP_RAND_SPAN = 0.55f
@@ -177,8 +162,6 @@ private const val FROST_BARB_LONG_THRESHOLD = 0.52f
 private const val FROST_BARB_ALPHA_SCALE = 0.52f
 private const val FROST_BARB_EDGE_SCALE = 0.70f
 
-private const val FROST_SURFACE_SCALE_DARK = 1.0f
-private const val FROST_SURFACE_SCALE_BRIGHT_BUTTON = 1.28f
 private const val FROST_TIER_COUNT = 4
 private const val FROST_TIER_OUTER_BRIGHT_IDX = 0
 private const val FROST_TIER_MID_COOL_IDX = 1
@@ -197,21 +180,15 @@ private const val FROST_TIER_1_TINT = 0.45f
 private const val FROST_TIER_2_TINT = 0.74f
 private const val FROST_TIER_3_TINT = 0.88f
 
-private const val FROST_LIGHT_COLORED_ALPHA_0 = 0.84f
-private const val FROST_LIGHT_COLORED_ALPHA_1 = 0.64f
-private const val FROST_LIGHT_COLORED_ALPHA_2 = 0.42f
-private const val FROST_LIGHT_COLORED_ALPHA_3 = 0.24f
-private const val FROST_LIGHT_NEUTRAL_ALPHA_0 = 0.88f
-private const val FROST_LIGHT_NEUTRAL_ALPHA_1 = 0.72f
-private const val FROST_LIGHT_NEUTRAL_ALPHA_2 = 0.48f
-private const val FROST_LIGHT_NEUTRAL_ALPHA_3 = 0.28f
+private const val FROST_LIGHT_ALPHA_0 = 0.86f
+private const val FROST_LIGHT_ALPHA_1 = 0.68f
+private const val FROST_LIGHT_ALPHA_2 = 0.45f
+private const val FROST_LIGHT_ALPHA_3 = 0.26f
 private const val FROST_LIGHT_RIM_START_ALPHA = 0.35f
 private const val FROST_LIGHT_RIM_MID_ALPHA = 0.38f
 private const val FROST_LIGHT_RIM_END_ALPHA = 0.72f
 
-private const val FROST_RIM_ALPHA_BASE = 0.34f
-private const val FROST_RIM_ALPHA_BRIGHT_BUTTON = 0.56f
-private const val FROST_RIM_MULTIPLIER = 0.52f
+private const val FROST_DARK_RIM_ALPHA = 0.177f
 private const val FROST_RIM_START_RATIO = 0.45f
 private const val FROST_RIM_MID_RATIO = 0.14f
 private const val FROST_RIM_STOP_1 = 0.35f
@@ -231,12 +208,9 @@ private const val SNOW_OUTLINE_LIGHT_HEX = 0xFF96CAF2L
 private const val FROST_ICE_DARK_HEX = 0xFFEAF6FFL
 private const val FROST_INNER_DARK_HEX = 0xFFBFE2FFL
 private const val FROST_BASE_ICE_DARK_HEX = 0xFFE6F4FFL
-private const val FROST_LIGHT_COLORED_T1_HEX = 0xFFF0F9FFL
-private const val FROST_LIGHT_COLORED_T2_HEX = 0xFFCCE9FFL
-private const val FROST_LIGHT_COLORED_T3_HEX = 0xFFADE0FFL
-private const val FROST_LIGHT_NEUTRAL_T1_HEX = 0xFFD9F1FFL
-private const val FROST_LIGHT_NEUTRAL_T2_HEX = 0xFFB3DFFFL
-private const val FROST_LIGHT_NEUTRAL_T3_HEX = 0xFF9CD4FAL
+private const val FROST_LIGHT_T1_HEX = 0xFFD9F1FFL
+private const val FROST_LIGHT_T2_HEX = 0xFFB3DFFFL
+private const val FROST_LIGHT_T3_HEX = 0xFF9CD4FAL
 private const val FROST_LIGHT_RIM_MID_HEX = 0xFFBEE3FFL
 
 private val CardCornerWeights = floatArrayOf(
@@ -246,40 +220,10 @@ private val CardCornerWeights = floatArrayOf(
     CARD_CORNER_BR_WEIGHT,
 )
 
-private val ButtonCornerWeights = floatArrayOf(
-    BUTTON_CORNER_TL_WEIGHT,
-    BUTTON_CORNER_TR_WEIGHT,
-    BUTTON_CORNER_BL_WEIGHT,
-    BUTTON_CORNER_BR_WEIGHT,
-)
-
-private data class CornerRadiiPx(
-    val topStart: Float,
-    val topEnd: Float,
-    val bottomEnd: Float,
-    val bottomStart: Float,
-) {
-    fun toRoundRect(rect: Rect): RoundRect = RoundRect(
-        rect = rect,
-        topLeft = CornerRadius(topStart, topStart),
-        topRight = CornerRadius(topEnd, topEnd),
-        bottomRight = CornerRadius(bottomEnd, bottomEnd),
-        bottomLeft = CornerRadius(bottomStart, bottomStart),
-    )
-
-    fun insetBy(inset: Float): CornerRadiiPx = CornerRadiiPx(
-        topStart = (topStart - inset).coerceAtLeast(0f),
-        topEnd = (topEnd - inset).coerceAtLeast(0f),
-        bottomEnd = (bottomEnd - inset).coerceAtLeast(0f),
-        bottomStart = (bottomStart - inset).coerceAtLeast(0f),
-    )
-}
-
 private data class PixelSnowSpec(
     val width: Float,
     val height: Float,
-    val topStartR: Float,
-    val topEndR: Float,
+    val cornerRadiusPx: Float,
     val cellPx: Float,
     val seed: Int,
     val isDark: Boolean,
@@ -289,13 +233,11 @@ private data class PixelSnowSpec(
 private data class PixelFrostSpec(
     val width: Float,
     val height: Float,
-    val radii: CornerRadiiPx,
+    val cornerRadiusPx: Float,
     val cellPx: Float,
     val seed: Int,
-    val isDarkSurface: Boolean,
-    val isButton: Boolean,
-    val isBrightAccentButton: Boolean = false,
-    val ledTint: Color? = null,
+    val isDark: Boolean,
+    val ledTint: Color?,
 )
 
 private data class PixelSnowPaths(
@@ -384,13 +326,14 @@ private data class SnowSegmentState(
     var prevTopY: Float = 0f,
 )
 
-private data class SnowPatchRange(
+private data class SnowSpan(
     val startCol: Int,
     val endCol: Int,
+    val isFullDrift: Boolean,
     val riseScale: Float,
     val drapeScale: Float,
-    val phaseTop: Float,
-    val phaseBot: Float,
+    val driftSkew: Float,
+    val phases: FloatArray,
 )
 
 /**
@@ -406,9 +349,9 @@ fun winterHolidayCardTopPadding(baseTop: Dp = 0.dp): Dp =
     }
 
 /**
- * Draws a procedural pixel-art snow cap (randomly mixing full scalloped snowdrifts and smaller
- * partial snow patches per card) along the top edge and Bayer-dithered pixel frost in the corners
- * when [HolidayTheme.WinterHolidays] is active.
+ * Draws a procedural pixel-art snow cap (deterministically mixing full scalloped snowdrifts and
+ * smaller partial snow patches per card) along the top edge and Bayer-dithered pixel frost in the
+ * corners when [HolidayTheme.WinterHolidays] is active.
  *
  * Place this modifier outside `.clip(...)` so the snow cap can sit naturally above the top border.
  * All geometry is pre-merged into cached [Path] buckets in [drawWithCache] for minimal draw cost.
@@ -421,33 +364,30 @@ fun Modifier.winterHolidayCardDecoration(
 ): Modifier {
     if (LocalHolidayTheme.current != HolidayTheme.WinterHolidays) return this
     val isDark = currentIsDarkTheme()
+    val effectiveLedTint = if (isDark) ledAccentColor else null
 
     return drawWithCache {
         val radiusPx = cornerRadius.toPx().coerceAtMost(min(size.width, size.height) * HALF)
-        val snowCellPx = SNOW_PIXEL_CELL_DP.dp.toPx()
-        val frostCellPx = PIXEL_CELL_DP.dp.toPx()
         val snowCache = buildPixelSnowCache(
             PixelSnowSpec(
                 width = size.width,
                 height = size.height,
-                topStartR = radiusPx,
-                topEndR = radiusPx,
-                cellPx = snowCellPx,
+                cornerRadiusPx = radiusPx,
+                cellPx = SNOW_PIXEL_CELL_DP.dp.toPx(),
                 seed = seed,
                 isDark = isDark,
-                ledTint = ledAccentColor,
+                ledTint = effectiveLedTint,
             ),
         )
         val frostCache = buildPixelFrostCache(
             PixelFrostSpec(
                 width = size.width,
                 height = size.height,
-                radii = CornerRadiiPx(radiusPx, radiusPx, radiusPx, radiusPx),
-                cellPx = frostCellPx,
+                cornerRadiusPx = radiusPx,
+                cellPx = PIXEL_CELL_DP.dp.toPx(),
                 seed = seed * FROST_SEED_MULT + FROST_SEED_ADD,
-                isDarkSurface = isDark,
-                isButton = false,
-                ledTint = ledAccentColor,
+                isDark = isDark,
+                ledTint = effectiveLedTint,
             ),
         )
 
@@ -459,106 +399,45 @@ fun Modifier.winterHolidayCardDecoration(
     }
 }
 
-/**
- * Draws subtle Bayer-dithered pixel frost inside the visual pill/rounded bounds of Material 3
- * buttons and toggle controls when [HolidayTheme.WinterHolidays] is active.
- *
- * Centers the frost strictly onto [visualHeight] (40dp) inside the 48dp touch target so there is
- * no floating outline above or below the rendered button surface.
- */
-@Composable
-fun Modifier.winterHolidayButtonDecoration(
-    seed: Int = 1,
-    startCornerRadius: Dp = DEFAULT_BUTTON_CORNER_DP.dp,
-    endCornerRadius: Dp = DEFAULT_BUTTON_CORNER_DP.dp,
-    isFilledPrimary: Boolean = false,
-    visualHeight: Dp = DEFAULT_BUTTON_VISUAL_HEIGHT_DP.dp,
-): Modifier {
-    if (LocalHolidayTheme.current != HolidayTheme.WinterHolidays) return this
-    val isDark = currentIsDarkTheme()
-    val isDarkButtonSurface = if (isFilledPrimary) !isDark else isDark
-    val isBrightAccentButton = isFilledPrimary && isDark
-
-    return drawWithCache {
-        val targetH = visualHeight.toPx().coerceAtMost(size.height)
-        val insetY = ((size.height - targetH) * HALF).coerceAtLeast(0f)
-        val maxR = min(size.width, targetH) * HALF
-        val startR = startCornerRadius.toPx().coerceAtMost(maxR)
-        val endR = endCornerRadius.toPx().coerceAtMost(maxR)
-        val frostCache = buildPixelFrostCache(
-            PixelFrostSpec(
-                width = size.width,
-                height = targetH,
-                radii = CornerRadiiPx(startR, endR, endR, startR),
-                cellPx = PIXEL_CELL_DP.dp.toPx(),
-                seed = seed * BUTTON_SEED_MULT + BUTTON_SEED_ADD,
-                isDarkSurface = isDarkButtonSurface,
-                isButton = true,
-                isBrightAccentButton = isBrightAccentButton,
-            ),
-        )
-
-        onDrawWithContent {
-            drawContent()
-            translate(left = 0f, top = insetY) {
-                drawPixelFrost(frostCache)
-            }
-        }
-    }
-}
-
 private fun CacheDrawScope.buildPixelSnowCache(spec: PixelSnowSpec): PixelSnowDrawCache? {
     if (spec.width <= spec.cellPx * SNOW_MIN_WIDTH_CELLS || spec.height <= spec.cellPx * 2f) return null
 
-    val startCol = ceil(spec.topStartR * SNOW_CORNER_INSET_RATIO / spec.cellPx).toInt().coerceAtLeast(1)
+    val insetPx = spec.cornerRadiusPx * SNOW_CORNER_INSET_RATIO
+    val startCol = ceil(insetPx / spec.cellPx).toInt().coerceAtLeast(1)
     val maxCol = (spec.width / spec.cellPx).toInt() - 1
-    val endCol = floor((spec.width - spec.topEndR * SNOW_CORNER_INSET_RATIO) / spec.cellPx)
-        .toInt()
-        .coerceAtMost(maxCol)
-    val totalCols = endCol - startCol
-    if (totalCols <= SNOW_MIN_COLS) return null
+    val endCol = floor((spec.width - insetPx) / spec.cellPx).toInt().coerceAtMost(maxCol)
+    if (endCol - startCol <= SNOW_MIN_COLS) return null
 
     val rng = Random(spec.seed * SNOW_SEED_PRIME + SNOW_SEED_OFFSET)
-    val isPartialPatches = rng.nextFloat() < SNOW_PARTIAL_PATCH_CHANCE
+    val spans = buildSnowSpans(startCol = startCol, endCol = endCol, rng = rng)
     val state = SnowSegmentState(
         spec = spec,
         paths = PixelSnowPaths(topOutline = if (!spec.isDark) Path() else null),
     )
 
-    if (isPartialPatches) {
-        appendPartialSnowPatches(startCol = startCol, endCol = endCol, rng = rng, state = state)
-    } else {
-        appendFullSnowDrift(startCol = startCol, endCol = endCol, rng = rng, state = state)
+    for (span in spans) {
+        state.outlineStarted = false
+        appendSnowSpan(span = span, state = state)
     }
 
     return PixelSnowDrawCache(paths = state.paths, colors = buildSnowColors(spec))
 }
 
-private fun appendFullSnowDrift(startCol: Int, endCol: Int, rng: Random, state: SnowSegmentState) {
-    val totalCols = endCol - startCol
-    val phases = FloatArray(SNOW_PHASE_COUNT) { rng.nextFloat() * TWO_PI }
-    val driftSkew = (rng.nextFloat() - HALF) * SNOW_DRIFT_SKEW_RANGE
-
-    for (col in startCol..endCol) {
-        val u = (col - startCol).toFloat() / totalCols.toFloat()
-        val env = smoothstep(0f, SNOW_EDGE_TAPER, u) * smoothstep(0f, SNOW_EDGE_TAPER, 1f - u)
-        if (env <= SNOW_MIN_ENVELOPE) continue
-
-        val riseCells = sampleFullSnowRiseCells(u, env, phases, driftSkew)
-        val drapeCells = sampleFullSnowDrapeCells(u, env, phases)
-        appendSnowColumnRects(col = col, topRow = -riseCells, bottomRow = drapeCells, state = state)
+private fun buildSnowSpans(startCol: Int, endCol: Int, rng: Random): List<SnowSpan> {
+    if (rng.nextFloat() >= SNOW_PARTIAL_PATCH_CHANCE) {
+        return listOf(
+            SnowSpan(
+                startCol = startCol,
+                endCol = endCol,
+                isFullDrift = true,
+                riseScale = 1f,
+                drapeScale = 1f,
+                driftSkew = (rng.nextFloat() - HALF) * SNOW_DRIFT_SKEW_RANGE,
+                phases = FloatArray(SNOW_PHASE_COUNT) { rng.nextFloat() * TWO_PI },
+            ),
+        )
     }
-}
 
-private fun appendPartialSnowPatches(startCol: Int, endCol: Int, rng: Random, state: SnowSegmentState) {
-    val patches = buildSnowPatchRanges(startCol = startCol, endCol = endCol, rng = rng)
-    for (patch in patches) {
-        state.outlineStarted = false
-        appendSingleSnowPatch(patch = patch, state = state)
-    }
-}
-
-private fun buildSnowPatchRanges(startCol: Int, endCol: Int, rng: Random): List<SnowPatchRange> {
     val p1Start = SNOW_PATCH_1_START_BASE + rng.nextFloat() * SNOW_PATCH_1_START_SPAN
     val p1Width = SNOW_PATCH_1_WIDTH_BASE + rng.nextFloat() * SNOW_PATCH_1_WIDTH_SPAN
     val p2Start = SNOW_PATCH_2_START_BASE + rng.nextFloat() * SNOW_PATCH_2_START_SPAN
@@ -567,60 +446,87 @@ private fun buildSnowPatchRanges(startCol: Int, endCol: Int, rng: Random): List<
     val p3Width = SNOW_PATCH_3_WIDTH_BASE + rng.nextFloat() * SNOW_PATCH_3_WIDTH_SPAN
 
     return buildList {
-        createPatchRange(startCol, endCol, p1Start, p1Width, rng)?.let(::add)
-        createPatchRange(startCol, endCol, p2Start, p2Width, rng)?.let(::add)
+        createPatchSpan(startCol, endCol, p1Start, p1Width, rng)?.let(::add)
+        createPatchSpan(startCol, endCol, p2Start, p2Width, rng)?.let(::add)
         if (rng.nextFloat() >= SNOW_PATCH_3_SKIP_CHANCE) {
-            createPatchRange(startCol, endCol, p3Start, p3Width, rng)?.let(::add)
+            createPatchSpan(startCol, endCol, p3Start, p3Width, rng)?.let(::add)
         }
     }
 }
 
-private fun createPatchRange(
+private fun createPatchSpan(
     usableStart: Int,
     usableEnd: Int,
     startFrac: Float,
     widthFrac: Float,
     rng: Random,
-): SnowPatchRange? {
+): SnowSpan? {
     val usableSpan = usableEnd - usableStart
     val colStart = (usableStart + (startFrac * usableSpan).roundToInt()).coerceIn(usableStart, usableEnd)
     val colEnd = (colStart + (widthFrac * usableSpan).roundToInt()).coerceAtMost(usableEnd)
     if (colEnd - colStart < SNOW_PATCH_MIN_COLS) return null
-    return SnowPatchRange(
+    return SnowSpan(
         startCol = colStart,
         endCol = colEnd,
+        isFullDrift = false,
         riseScale = SNOW_PATCH_RISE_BASE + rng.nextFloat() * SNOW_PATCH_RISE_SPAN,
         drapeScale = SNOW_PATCH_DRAPE_BASE + rng.nextFloat() * SNOW_PATCH_DRAPE_SPAN,
-        phaseTop = rng.nextFloat() * TWO_PI,
-        phaseBot = rng.nextFloat() * TWO_PI,
+        driftSkew = 0f,
+        phases = floatArrayOf(rng.nextFloat() * TWO_PI, rng.nextFloat() * TWO_PI),
     )
 }
 
-private fun appendSingleSnowPatch(patch: SnowPatchRange, state: SnowSegmentState) {
-    val span = (patch.endCol - patch.startCol).toFloat()
-    for (col in patch.startCol..patch.endCol) {
-        val u = (col - patch.startCol).toFloat() / span
-        val dome = sin(u * PI_F)
-        val env = smoothstep(0f, SNOW_PATCH_EDGE_TAPER, u) * smoothstep(0f, SNOW_PATCH_EDGE_TAPER, 1f - u)
-        val profile = dome * SNOW_PATCH_DOME_WEIGHT + env * SNOW_PATCH_ENV_WEIGHT
-        if (profile <= SNOW_MIN_ENVELOPE) continue
-
-        val ripple = SNOW_PATCH_RIPPLE_BASE +
-            SNOW_PATCH_RIPPLE_SPAN * sin(u * TWO_PI * SNOW_PATCH_RIPPLE_CYCLES + patch.phaseTop)
-        val riseCells = (patch.riseScale * profile * ripple).roundToInt().coerceIn(1, SNOW_MAX_RISE_CELLS)
-
-        val scallop = SNOW_PATCH_SCALLOP_BASE +
-            SNOW_PATCH_SCALLOP_SPAN * abs(sin(u * PI_F * SNOW_PATCH_SCALLOP_CYCLES + patch.phaseBot))
-        val drapeCells = (patch.drapeScale * dome * scallop).roundToInt().coerceIn(1, SNOW_PATCH_MAX_DRAPE_CELLS)
-
-        appendSnowColumnRects(col = col, topRow = -riseCells, bottomRow = drapeCells, state = state)
+private fun appendSnowSpan(span: SnowSpan, state: SnowSegmentState) {
+    val totalCols = (span.endCol - span.startCol).toFloat()
+    for (col in span.startCol..span.endCol) {
+        val u = (col - span.startCol).toFloat() / totalCols
+        val riseAndDrape = sampleSnowSpanColumn(u = u, span = span) ?: continue
+        appendSnowColumnRects(
+            col = col,
+            topRow = -riseAndDrape.first,
+            bottomRow = riseAndDrape.second,
+            state = state,
+        )
     }
+}
+
+private fun sampleSnowSpanColumn(u: Float, span: SnowSpan): Pair<Int, Int>? {
+    if (span.isFullDrift) {
+        val env = smoothstep(0f, SNOW_EDGE_TAPER, u) * smoothstep(0f, SNOW_EDGE_TAPER, 1f - u)
+        if (env <= SNOW_MIN_ENVELOPE) return null
+        val hill1 = HALF + HALF * sin(u * TWO_PI * SNOW_HILL_CYCLES_1 + span.phases[0])
+        val hill2 = HALF + HALF * sin(u * TWO_PI * SNOW_HILL_CYCLES_2 + span.phases[1])
+        val mound = (
+            SNOW_HILL_BASE + hill1 * SNOW_HILL_WEIGHT_1 + hill2 * SNOW_HILL_WEIGHT_2 + span.driftSkew * (u - HALF)
+            ).coerceIn(0f, 1f)
+        val rise = ((SNOW_RISE_BASE + mound * SNOW_RISE_SPAN) * env).roundToInt().coerceIn(1, SNOW_MAX_RISE_CELLS)
+        val scallop = abs(sin(u * PI_F * SNOW_SCALLOP_CYCLES + span.phases[SNOW_PHASE_SCALLOP_IDX]))
+        val lobe = SNOW_LOBE_BASE +
+            SNOW_LOBE_SPAN * (HALF + HALF * sin(u * TWO_PI * SNOW_LOBE_CYCLES + span.phases[SNOW_PHASE_LOBE_IDX]))
+        val drape = ((SNOW_DRAPE_BASE + scallop * lobe * SNOW_DRAPE_SPAN) * env)
+            .roundToInt()
+            .coerceIn(1, SNOW_MAX_DRAPE_CELLS)
+        return rise to drape
+    }
+
+    val dome = sin(u * PI_F)
+    val env = smoothstep(0f, SNOW_PATCH_EDGE_TAPER, u) * smoothstep(0f, SNOW_PATCH_EDGE_TAPER, 1f - u)
+    val profile = dome * SNOW_PATCH_DOME_WEIGHT + env * SNOW_PATCH_ENV_WEIGHT
+    if (profile <= SNOW_MIN_ENVELOPE) return null
+
+    val ripple = SNOW_PATCH_RIPPLE_BASE +
+        SNOW_PATCH_RIPPLE_SPAN * sin(u * TWO_PI * SNOW_PATCH_RIPPLE_CYCLES + span.phases[0])
+    val rise = (span.riseScale * profile * ripple).roundToInt().coerceIn(1, SNOW_MAX_RISE_CELLS)
+    val scallop = SNOW_PATCH_SCALLOP_BASE +
+        SNOW_PATCH_SCALLOP_SPAN * abs(sin(u * PI_F * SNOW_PATCH_SCALLOP_CYCLES + span.phases[1]))
+    val drape = (span.drapeScale * dome * scallop).roundToInt().coerceIn(1, SNOW_PATCH_MAX_DRAPE_CELLS)
+    return rise to drape
 }
 
 private fun appendSnowColumnRects(col: Int, topRow: Int, bottomRow: Int, state: SnowSegmentState) {
     val spec = state.spec
     val x = col * spec.cellPx
-    val cornerY = asymCornerTopYOffset(x + spec.cellPx * HALF, spec.width, spec.topStartR, spec.topEndR)
+    val cornerY = cornerTopYOffset(x + spec.cellPx * HALF, spec.width, spec.cornerRadiusPx)
     val anchorY = if (cornerY < spec.cellPx * HALF) 0f else floor(cornerY / spec.cellPx) * spec.cellPx
     val drawSpan = spec.cellPx + CELL_OVERLAP_PX
 
@@ -652,29 +558,11 @@ private fun appendSnowOutlineStep(state: SnowSegmentState, x: Float, topY: Float
     state.prevTopY = topY
 }
 
-private fun sampleFullSnowRiseCells(u: Float, env: Float, phases: FloatArray, driftSkew: Float): Int {
-    val hill1 = HALF + HALF * sin(u * TWO_PI * SNOW_HILL_CYCLES_1 + phases[0])
-    val hill2 = HALF + HALF * sin(u * TWO_PI * SNOW_HILL_CYCLES_2 + phases[1])
-    val mound = (SNOW_HILL_BASE + hill1 * SNOW_HILL_WEIGHT_1 + hill2 * SNOW_HILL_WEIGHT_2 + driftSkew * (u - HALF))
-        .coerceIn(0f, 1f)
-    return ((SNOW_RISE_BASE + mound * SNOW_RISE_SPAN) * env).roundToInt().coerceIn(1, SNOW_MAX_RISE_CELLS)
-}
-
-private fun sampleFullSnowDrapeCells(u: Float, env: Float, phases: FloatArray): Int {
-    val scallop = abs(sin(u * PI_F * SNOW_SCALLOP_CYCLES + phases[SNOW_PHASE_SCALLOP_IDX]))
-    val lobe = SNOW_LOBE_BASE +
-        SNOW_LOBE_SPAN * (HALF + HALF * sin(u * TWO_PI * SNOW_LOBE_CYCLES + phases[SNOW_PHASE_LOBE_IDX]))
-    return ((SNOW_DRAPE_BASE + scallop * lobe * SNOW_DRAPE_SPAN) * env)
-        .roundToInt()
-        .coerceIn(1, SNOW_MAX_DRAPE_CELLS)
-}
-
 private fun CacheDrawScope.buildSnowColors(spec: PixelSnowSpec): PixelSnowColors {
     val lipColor = if (spec.isDark) {
         val baseLip = Color(SNOW_LIP_DARK_HEX)
         if (spec.ledTint != null) {
-            val lifted = lerp(spec.ledTint, Color.White, SNOW_LED_WHITE_MIX)
-            lerp(baseLip, lifted, SNOW_LED_DARK_TINT)
+            lerp(baseLip, lerp(spec.ledTint, Color.White, SNOW_LED_WHITE_MIX), SNOW_LED_DARK_TINT)
         } else {
             baseLip
         }
@@ -704,19 +592,22 @@ private fun CacheDrawScope.buildPixelFrostCache(spec: PixelFrostSpec): PixelFros
         return null
     }
 
-    val rect = Rect(Offset.Zero, Size(spec.width, spec.height))
-    val clipPath = Path().apply { addRoundRect(spec.radii.toRoundRect(rect)) }
+    val radius = CornerRadius(spec.cornerRadiusPx, spec.cornerRadiusPx)
+    val clipPath = Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, Size(spec.width, spec.height)), radius)) }
     val rimInset = FROST_RIM_INSET_DP.dp.toPx()
+    val rimRadius = (spec.cornerRadiusPx - rimInset).coerceAtLeast(0f)
     val rimRect = Rect(
         left = rimInset,
         top = rimInset,
         right = (spec.width - rimInset).coerceAtLeast(rimInset),
         bottom = (spec.height - rimInset).coerceAtLeast(rimInset),
     )
-    val rimPath = Path().apply { addRoundRect(spec.radii.insetBy(rimInset).toRoundRect(rimRect)) }
+    val rimPath = Path().apply { addRoundRect(RoundRect(rimRect, CornerRadius(rimRadius, rimRadius))) }
 
-    val reachCols = ceil(computeFrostReachX(spec) / spec.cellPx).toInt().coerceAtLeast(FROST_MIN_SPAN_CELLS)
-    val reachRows = ceil(computeFrostReachY(spec) / spec.cellPx).toInt().coerceAtLeast(FROST_MIN_SPAN_CELLS)
+    val reachX = min(spec.width * FROST_CARD_REACH_X_RATIO, FROST_CARD_REACH_X_MAX_DP.dp.toPx()) * FROST_REACH_SCALE
+    val reachY = min(spec.height * FROST_CARD_REACH_Y_RATIO, FROST_CARD_REACH_Y_MAX_DP.dp.toPx()) * FROST_REACH_SCALE
+    val reachCols = ceil(reachX / spec.cellPx).toInt().coerceAtLeast(FROST_MIN_SPAN_CELLS)
+    val reachRows = ceil(reachY / spec.cellPx).toInt().coerceAtLeast(FROST_MIN_SPAN_CELLS)
     val tierPaths = Array(FROST_TIER_COUNT) { Path() }
     val buildContext = FrostBuildContext(
         spec = spec,
@@ -728,42 +619,21 @@ private fun CacheDrawScope.buildPixelFrostCache(spec: PixelFrostSpec): PixelFros
         rng = Random(spec.seed * FROST_RNG_PRIME + FROST_RNG_OFFSET),
         tierPaths = tierPaths,
     )
-    val weights = if (spec.isButton) ButtonCornerWeights else CardCornerWeights
 
     for (cornerIdx in 0 until FROST_CORNER_COUNT) {
-        val weight = weights[cornerIdx]
+        val weight = CardCornerWeights[cornerIdx]
         if (weight < FROST_CORNER_WEIGHT_MIN) continue
         populateCornerIntoPaths(cornerIdx = cornerIdx, weight = weight, context = buildContext)
     }
 
-    val coldColor = resolveColdFrostColor(spec)
-    val innerColor = resolveInnerFrostColor(spec)
     return PixelFrostDrawCache(
         clipPath = clipPath,
         tierPaths = tierPaths,
-        tierColors = buildFrostTierColors(spec, coldColor, innerColor),
+        tierColors = buildFrostTierColors(spec),
         rimPath = rimPath,
-        rimBrush = buildFrostRimBrush(spec, coldColor, innerColor),
+        rimBrush = buildFrostRimBrush(spec),
         rimStrokePx = FROST_RIM_STROKE_DP.dp.toPx(),
     )
-}
-
-private fun CacheDrawScope.computeFrostReachX(spec: PixelFrostSpec): Float {
-    val raw = if (spec.isButton) {
-        min(spec.width * FROST_BUTTON_REACH_X_RATIO, FROST_BUTTON_REACH_X_MAX_DP.dp.toPx())
-    } else {
-        min(spec.width * FROST_CARD_REACH_X_RATIO, FROST_CARD_REACH_X_MAX_DP.dp.toPx())
-    }
-    return raw * FROST_REACH_SCALE
-}
-
-private fun CacheDrawScope.computeFrostReachY(spec: PixelFrostSpec): Float {
-    val raw = if (spec.isButton) {
-        min(spec.height * FROST_BUTTON_REACH_Y_RATIO, FROST_BUTTON_REACH_Y_MAX_DP.dp.toPx())
-    } else {
-        min(spec.height * FROST_CARD_REACH_Y_RATIO, FROST_CARD_REACH_Y_MAX_DP.dp.toPx())
-    }
-    return raw * FROST_REACH_SCALE
 }
 
 private fun populateCornerIntoPaths(cornerIdx: Int, weight: Float, context: FrostBuildContext) {
@@ -780,7 +650,7 @@ private fun populateCornerIntoPaths(cornerIdx: Int, weight: Float, context: Fros
     )
     context.scratch.reset(spanCols, spanRows)
     fillBayerCorner(frame, context.scratch)
-    fillCornerCrystals(frame, context.spec.isButton, context.rng, context.scratch)
+    fillCornerCrystals(frame, context.rng, context.scratch)
     flushScratchToTierPaths(frame, context.spec.cellPx, context.scratch, context.tierPaths)
 }
 
@@ -815,11 +685,8 @@ private fun bayerThreshold4x4(col: Int, row: Int): Float {
     return (bit3 or bit2 or bit1 or bit0) / BAYER_DIVISOR
 }
 
-private fun fillCornerCrystals(frame: CornerFrame, isButton: Boolean, rng: Random, scratch: CornerScratchBuffer) {
-    val baseCount = if (isButton) FROST_CRYSTAL_BUTTON_COUNT else FROST_CRYSTAL_CARD_COUNT
-    val crystalCount = (baseCount * frame.weight).toInt().coerceIn(2, FROST_CRYSTAL_MAX_COUNT)
-    val baseSteps = if (isButton) FROST_CRYSTAL_BUTTON_STEPS else FROST_CRYSTAL_CARD_STEPS
-
+private fun fillCornerCrystals(frame: CornerFrame, rng: Random, scratch: CornerScratchBuffer) {
+    val crystalCount = (FROST_CRYSTAL_COUNT * frame.weight).toInt().coerceIn(2, FROST_CRYSTAL_MAX_COUNT)
     for (k in 0 until crystalCount) {
         val alongX = k % 2 == 0
         val t = rng.nextFloat().pow(FROST_CRYSTAL_T_POW)
@@ -830,7 +697,7 @@ private fun fillCornerCrystals(frame: CornerFrame, isButton: Boolean, rng: Rando
         val stepY = if (slope == 1) HALF else 1f
         val randScale = FROST_CRYSTAL_STEP_MIN_RAND + FROST_CRYSTAL_STEP_RAND_SPAN * rng.nextFloat()
         val maxSteps = (
-            baseSteps * frame.weight * FROST_REACH_SCALE *
+            FROST_CRYSTAL_STEPS * frame.weight * FROST_REACH_SCALE *
                 (1f - t * FROST_CRYSTAL_STEP_T_FALLOFF) * randScale
             ).roundToInt().coerceIn(2, FROST_CRYSTAL_MAX_COUNT)
 
@@ -871,8 +738,7 @@ private fun flushScratchToTierPaths(
         for (dc in 0 until frame.spanCols) {
             val alpha = scratch.alphas[rowOffset + dc]
             if (alpha <= 0f) continue
-            val edgeProx = scratch.edgeProxs[rowOffset + dc]
-            val tierIdx = selectFrostTier(alpha, edgeProx)
+            val tierIdx = selectFrostTier(alpha, scratch.edgeProxs[rowOffset + dc])
             val c = if (frame.isLeft) dc else frame.cols - 1 - dc
             val x = c * cellPx
             tierPaths[tierIdx].addRect(Rect(x, y, x + drawSpan, y + drawSpan))
@@ -887,64 +753,33 @@ private fun selectFrostTier(alpha: Float, edgeProx: Float): Int = when {
     else -> FROST_TIER_FRINGE_IDX
 }
 
-private fun resolveColdFrostColor(spec: PixelFrostSpec): Color = when {
-    spec.isBrightAccentButton -> Color.White
-    spec.isDarkSurface -> Color(FROST_ICE_DARK_HEX)
-    else -> Color.White
+private fun resolveDarkInnerColor(ledTint: Color?): Color {
+    if (ledTint == null) return Color(FROST_INNER_DARK_HEX)
+    val refracted = lerp(ledTint.copy(alpha = 1f), Color.White, LED_DARK_WHITE_LIFT)
+    return lerp(Color(FROST_BASE_ICE_DARK_HEX), refracted, LED_TINT_STRENGTH)
 }
 
-private fun resolveInnerFrostColor(spec: PixelFrostSpec): Color = when {
-    spec.isBrightAccentButton -> Color.White
-    spec.isDarkSurface && spec.ledTint != null -> ledDarkFrostTint(spec.ledTint)
-    spec.isDarkSurface -> Color(FROST_INNER_DARK_HEX)
-    else -> Color(FROST_LIGHT_RIM_MID_HEX)
-}
-
-private fun ledDarkFrostTint(ledColor: Color): Color {
-    val baseIce = Color(FROST_BASE_ICE_DARK_HEX)
-    val refracted = lerp(ledColor.copy(alpha = 1f), Color.White, LED_DARK_WHITE_LIFT)
-    return lerp(baseIce, refracted, LED_TINT_STRENGTH)
-}
-
-private fun buildFrostTierColors(spec: PixelFrostSpec, coldColor: Color, innerColor: Color): Array<Color> {
-    if (!spec.isDarkSurface && !spec.isBrightAccentButton) {
-        return buildLightSurfaceFrostTiers(isNeutralSurface = spec.ledTint == null)
+private fun buildFrostTierColors(spec: PixelFrostSpec): Array<Color> {
+    if (!spec.isDark) {
+        return arrayOf(
+            Color.White.copy(alpha = FROST_LIGHT_ALPHA_0),
+            Color(FROST_LIGHT_T1_HEX).copy(alpha = FROST_LIGHT_ALPHA_1),
+            Color(FROST_LIGHT_T2_HEX).copy(alpha = FROST_LIGHT_ALPHA_2),
+            Color(FROST_LIGHT_T3_HEX).copy(alpha = FROST_LIGHT_ALPHA_3),
+        )
     }
-    val surfaceScale = if (spec.isBrightAccentButton) {
-        FROST_SURFACE_SCALE_BRIGHT_BUTTON
-    } else {
-        FROST_SURFACE_SCALE_DARK
-    }
+    val coldColor = Color(FROST_ICE_DARK_HEX)
+    val innerColor = resolveDarkInnerColor(spec.ledTint)
     return arrayOf(
-        lerp(coldColor, innerColor, FROST_TIER_0_TINT)
-            .copy(alpha = (FROST_TIER_0_ALPHA * surfaceScale).coerceAtMost(1f)),
-        lerp(coldColor, innerColor, FROST_TIER_1_TINT)
-            .copy(alpha = (FROST_TIER_1_ALPHA * surfaceScale).coerceAtMost(1f)),
-        lerp(coldColor, innerColor, FROST_TIER_2_TINT)
-            .copy(alpha = (FROST_TIER_2_ALPHA * surfaceScale).coerceAtMost(1f)),
-        lerp(coldColor, innerColor, FROST_TIER_3_TINT)
-            .copy(alpha = (FROST_TIER_3_ALPHA * surfaceScale).coerceAtMost(1f)),
+        lerp(coldColor, innerColor, FROST_TIER_0_TINT).copy(alpha = FROST_TIER_0_ALPHA),
+        lerp(coldColor, innerColor, FROST_TIER_1_TINT).copy(alpha = FROST_TIER_1_ALPHA),
+        lerp(coldColor, innerColor, FROST_TIER_2_TINT).copy(alpha = FROST_TIER_2_ALPHA),
+        lerp(coldColor, innerColor, FROST_TIER_3_TINT).copy(alpha = FROST_TIER_3_ALPHA),
     )
 }
 
-private fun buildLightSurfaceFrostTiers(isNeutralSurface: Boolean): Array<Color> = if (isNeutralSurface) {
-    arrayOf(
-        Color.White.copy(alpha = FROST_LIGHT_NEUTRAL_ALPHA_0),
-        Color(FROST_LIGHT_NEUTRAL_T1_HEX).copy(alpha = FROST_LIGHT_NEUTRAL_ALPHA_1),
-        Color(FROST_LIGHT_NEUTRAL_T2_HEX).copy(alpha = FROST_LIGHT_NEUTRAL_ALPHA_2),
-        Color(FROST_LIGHT_NEUTRAL_T3_HEX).copy(alpha = FROST_LIGHT_NEUTRAL_ALPHA_3),
-    )
-} else {
-    arrayOf(
-        Color.White.copy(alpha = FROST_LIGHT_COLORED_ALPHA_0),
-        Color(FROST_LIGHT_COLORED_T1_HEX).copy(alpha = FROST_LIGHT_COLORED_ALPHA_1),
-        Color(FROST_LIGHT_COLORED_T2_HEX).copy(alpha = FROST_LIGHT_COLORED_ALPHA_2),
-        Color(FROST_LIGHT_COLORED_T3_HEX).copy(alpha = FROST_LIGHT_COLORED_ALPHA_3),
-    )
-}
-
-private fun buildFrostRimBrush(spec: PixelFrostSpec, coldColor: Color, innerColor: Color): Brush {
-    if (!spec.isDarkSurface && !spec.isBrightAccentButton) {
+private fun buildFrostRimBrush(spec: PixelFrostSpec): Brush {
+    if (!spec.isDark) {
         return Brush.linearGradient(
             colorStops = arrayOf(
                 0f to Color.White.copy(alpha = FROST_LIGHT_RIM_START_ALPHA),
@@ -955,14 +790,14 @@ private fun buildFrostRimBrush(spec: PixelFrostSpec, coldColor: Color, innerColo
             end = Offset(spec.width, spec.height),
         )
     }
-    val rimAlpha = (if (spec.isBrightAccentButton) FROST_RIM_ALPHA_BRIGHT_BUTTON else FROST_RIM_ALPHA_BASE) *
-        FROST_RIM_MULTIPLIER
+    val coldColor = Color(FROST_ICE_DARK_HEX)
+    val innerColor = resolveDarkInnerColor(spec.ledTint)
     return Brush.linearGradient(
         colorStops = arrayOf(
-            0f to coldColor.copy(alpha = rimAlpha * FROST_RIM_START_RATIO),
-            FROST_RIM_STOP_1 to innerColor.copy(alpha = rimAlpha * FROST_RIM_MID_RATIO),
-            FROST_RIM_STOP_2 to innerColor.copy(alpha = rimAlpha * FROST_RIM_MID_RATIO),
-            1f to coldColor.copy(alpha = rimAlpha),
+            0f to coldColor.copy(alpha = FROST_DARK_RIM_ALPHA * FROST_RIM_START_RATIO),
+            FROST_RIM_STOP_1 to innerColor.copy(alpha = FROST_DARK_RIM_ALPHA * FROST_RIM_MID_RATIO),
+            FROST_RIM_STOP_2 to innerColor.copy(alpha = FROST_DARK_RIM_ALPHA * FROST_RIM_MID_RATIO),
+            1f to coldColor.copy(alpha = FROST_DARK_RIM_ALPHA),
         ),
         start = Offset.Zero,
         end = Offset(spec.width, spec.height),
@@ -994,18 +829,11 @@ private fun DrawScope.drawPixelFrost(cache: PixelFrostDrawCache?) {
     }
 }
 
-private fun asymCornerTopYOffset(x: Float, width: Float, leftRadius: Float, rightRadius: Float): Float = when {
-    leftRadius > 0f && x < leftRadius -> {
-        val dx = (leftRadius - x).coerceAtMost(leftRadius)
-        leftRadius - sqrt((leftRadius * leftRadius - dx * dx).coerceAtLeast(0f))
-    }
-
-    rightRadius > 0f && x > width - rightRadius -> {
-        val dx = (x - (width - rightRadius)).coerceAtMost(rightRadius)
-        rightRadius - sqrt((rightRadius * rightRadius - dx * dx).coerceAtLeast(0f))
-    }
-
-    else -> 0f
+private fun cornerTopYOffset(x: Float, width: Float, radius: Float): Float {
+    val edgeDist = min(x, width - x)
+    if (radius <= 0f || edgeDist >= radius) return 0f
+    val dx = (radius - edgeDist).coerceAtMost(radius)
+    return radius - sqrt((radius * radius - dx * dx).coerceAtLeast(0f))
 }
 
 private fun smoothstep(edge0: Float, edge1: Float, x: Float): Float {

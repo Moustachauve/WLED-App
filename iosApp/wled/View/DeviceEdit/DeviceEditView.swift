@@ -4,7 +4,6 @@ import Shared
 private typealias State = SwiftUI.State
 
 struct DeviceEditView: View {
-    @Environment(\.activeHolidayTheme) private var activeHolidayTheme
     @State private var viewModel: DeviceEditViewModel
     private var device: DeviceWithState
 
@@ -32,7 +31,7 @@ struct DeviceEditView: View {
                 ) {
                     DeviceInfoTwoRows(device: device)
                 }
-                .padding(.top, activeHolidayTheme == .winterHolidays ? 8 : 0)
+                .winterHolidayCardTopPadding()
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
             }

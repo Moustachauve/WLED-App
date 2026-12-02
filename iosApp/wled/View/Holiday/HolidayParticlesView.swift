@@ -1,11 +1,15 @@
 import Shared
 import SwiftUI
 
-private struct SplitMix64: RandomNumberGenerator {
+struct SplitMix64: RandomNumberGenerator {
     private var state: UInt64
 
     init(seed: UInt64) {
         state = seed
+    }
+
+    init(seed: Int) {
+        state = UInt64(bitPattern: Int64(seed))
     }
 
     mutating func next() -> UInt64 {
@@ -18,6 +22,11 @@ private struct SplitMix64: RandomNumberGenerator {
 
     mutating func nextUnitDouble() -> Double {
         Double(next() >> 11) / Double(1 << 53)
+    }
+
+    mutating func nextInt(upperBound: Int) -> Int {
+        guard upperBound > 0 else { return 0 }
+        return Int(next() % UInt64(upperBound))
     }
 }
 

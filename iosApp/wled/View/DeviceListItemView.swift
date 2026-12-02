@@ -52,7 +52,7 @@ struct DeviceListItemView: View {
         .applyDeviceSelectionStyle(isSelected: isSelected, color: fixedDeviceColor)
         .animation(.linear(duration: 0.3), value: fixedDeviceColor)
         .listRowInsets(EdgeInsets(
-            top: activeHolidayTheme == .winterHolidays ? 9 : 4,
+            top: WinterFrostLayout.cardTopPadding(for: activeHolidayTheme, baseTop: 4),
             leading: 8,
             bottom: 4,
             trailing: 8

@@ -46,16 +46,12 @@ struct LocalNetworkWarningView: View {
                     .foregroundStyle(.white)
             }
             .buttonStyle(.borderedProminent)
-            .winterHolidayButtonDecoration(seed: 902, cornerRadius: 14, isFilledPrimary: true)
             .controlSize(.large)
             .tint(.red)
         }
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .stroke(.red.opacity(0.5), lineWidth: 1.5)
-        )
         .padding(.horizontal, 8)
-        .padding(.vertical, 4)
+        .padding(.bottom, 4)
+        .winterHolidayCardTopPadding(4)
     }
 }
 

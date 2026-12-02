@@ -37,7 +37,6 @@ struct EmptyDeviceListView: View {
                 addDeviceButtonActive = true
             }
             .buttonStyle(.borderedProminent)
-            .winterHolidayButtonDecoration(seed: 401, cornerRadius: 20, isFilledPrimary: true)
 
             if hasHiddenDevices && !showHiddenDevices {
                 VStack {
