@@ -10,7 +10,7 @@ struct SoundSyncViewModelTests {
     let database: AppDatabase
 
     init() {
-        self.database = AppDatabase(inMemory: true)
+        self.database = AppDatabase(inMemory: true, deviceApiFactory: .stubbed)
     }
 
     @Test func observeLoadsPersistedGainWhenNotRunning() async throws {
@@ -50,18 +50,6 @@ struct SoundSyncViewModelTests {
         }
 
         #expect(await manager.getState().squelch == 35)
-    }
-
-    @Test func observeLoadsPersistedPortWhenNotRunning() async throws {
-        try await database.userPreferencesRepository.updateSoundSyncPort(port: 12345)
-        let manager = FakeSoundSyncManager()
-        let viewModel = makeViewModel(manager: manager)
-
-        try await runObserveUntil(viewModel: viewModel, manager: manager) {
-            viewModel.port == 12345
-        }
-
-        #expect(viewModel.portText == "12345")
     }
 
     @Test func observePreservesLiveGainWhenAlreadyRunning() async throws {
@@ -106,19 +94,6 @@ struct SoundSyncViewModelTests {
         #expect(await manager.getState().squelch == 48)
     }
 
-    @Test func observePreservesLivePortWhenAlreadyRunning() async throws {
-        try await database.userPreferencesRepository.updateSoundSyncPort(port: 11988)
-        let runningState = SoundSyncState(isRunning: true, port: 14000)
-        let manager = FakeSoundSyncManager(initialState: runningState)
-        let viewModel = makeViewModel(manager: manager)
-
-        try await runObserveUntil(viewModel: viewModel, manager: manager) {
-            viewModel.isRunning && viewModel.port == 14000
-        }
-
-        #expect(await manager.getState().port == 14000)
-    }
-
     @Test func setAgcModeUpdatesManagerAndPersistsPreference() async throws {
         let manager = FakeSoundSyncManager()
         let viewModel = makeViewModel(manager: manager)
@@ -160,44 +135,6 @@ struct SoundSyncViewModelTests {
             return managerSquelch == 65 && persistedSquelch == 65
         }
         #expect(viewModel.squelch == 65)
-    }
-
-    @Test func setPortPersistsPreference() async throws {
-        let manager = FakeSoundSyncManager()
-        let viewModel = makeViewModel(manager: manager)
-
-        viewModel.setPort(15000)
-
-        try await waitUntil {
-            let persistedPort = await database.userPreferencesRepository.soundSyncPort.firstValue()?.int32Value
-            return persistedPort == 15000
-        }
-        #expect(viewModel.port == 15000)
-        #expect(viewModel.portText == "15000")
-    }
-
-    @Test(
-        arguments: [
-            ("abc123456", "12345", true, Int32(12345)),
-            ("70000", "70000", false, UdpSoundSyncPacket.Companion.shared.DEFAULT_PORT),
-            ("0", "0", false, UdpSoundSyncPacket.Companion.shared.DEFAULT_PORT),
-            ("", "", false, UdpSoundSyncPacket.Companion.shared.DEFAULT_PORT)
-        ]
-    )
-    func portTextFiltersNonDigitsAndValidatesRange(
-        input: String,
-        expectedText: String,
-        expectedValid: Bool,
-        expectedPort: Int32
-    ) {
-        let manager = FakeSoundSyncManager()
-        let viewModel = makeViewModel(manager: manager)
-
-        viewModel.portText = input
-
-        #expect(viewModel.portText == expectedText)
-        #expect(viewModel.isPortValid == expectedValid)
-        #expect(viewModel.port == expectedPort)
     }
 
     @Test func startWhenPermissionDeniedOpensSettingsAndDoesNotStart() async throws {
@@ -285,8 +222,50 @@ struct SoundSyncViewModelTests {
         await viewModel.start()
 
         #expect(viewModel.isRunning)
-        #expect(await manager.lastStartedAddresses == ["192.168.1.50"])
+        #expect(await manager.lastStartedTargets == [SoundSyncTarget(address: "192.168.1.50")])
         await viewModel.stop()
+    }
+
+    @Test func startFetchesPerDevicePortAndPassesCustomPortTarget() async throws {
+        let host = "soundsync-port-\(UUID().uuidString.lowercased()).test"
+        StubURLProtocol.register(
+            .http(statusCode: 200, body: #"{"um":{"AudioReactive":{"enabled":true,"sync":{"port":12345,"mode":2}}}}"#),
+            for: host
+        )
+        let device = Shared.Device(macAddress: "aabbccddeeff", address: host, isHidden: false)
+        try await database.insertDevicesAndSetStatuses([(device, .connected)])
+
+        let manager = FakeSoundSyncManager()
+        let viewModel = makeViewModel(manager: manager)
+        viewModel.setSelectedDeviceMacs(["aabbccddeeff"])
+
+        await viewModel.start()
+
+        #expect(viewModel.isRunning)
+        #expect(viewModel.incompatibleSelectedDevices.isEmpty)
+        #expect(await manager.lastStartedTargets == [SoundSyncTarget(address: host, port: 12345)])
+        await viewModel.stop()
+    }
+
+    @Test func refreshTargetConfigsPopulatesWarningsOnlyForOnlineSelectedDevices() async throws {
+        let onlineHost = "soundsync-warn-online-\(UUID().uuidString.lowercased()).test"
+        let offlineHost = "soundsync-warn-offline-\(UUID().uuidString.lowercased()).test"
+        StubURLProtocol.register(
+            .http(statusCode: 200, body: #"{"um":{"AudioReactive":{"enabled":true,"sync":{"port":11988,"mode":0}}}}"#),
+            for: onlineHost
+        )
+        let online = Shared.Device(macAddress: "01", address: onlineHost, isHidden: false, originalName: "Desk")
+        let offline = Shared.Device(macAddress: "02", address: offlineHost, isHidden: false, originalName: "Shelf")
+        try await database.insertDevicesAndSetStatuses([(online, .connected), (offline, .disconnected)])
+
+        let viewModel = makeViewModel(manager: FakeSoundSyncManager())
+        viewModel.setSelectedDeviceMacs(["01", "02"])
+
+        await viewModel.refreshTargetConfigs()
+
+        #expect(viewModel.incompatibleSelectedDevices.count == 1)
+        #expect(viewModel.incompatibleSelectedDevices.first?.device.device.macAddress == "01")
+        #expect(viewModel.incompatibleSelectedDevices.first?.issue == .syncDisabled)
     }
 
     @Test(
@@ -328,7 +307,7 @@ struct SoundSyncViewModelSelectionTests {
     let database: AppDatabase
 
     init() {
-        self.database = AppDatabase(inMemory: true)
+        self.database = AppDatabase(inMemory: true, deviceApiFactory: .stubbed)
     }
 
     @Test func setSelectedDeviceMacsPersistsPreference() async throws {
@@ -402,11 +381,57 @@ struct SoundSyncViewModelSelectionTests {
         #expect(viewModel.deviceObservationTask == nil)
     }
 
+    @Test func observeFetchesConfigPortWhenOfflineSelectedDeviceComesOnline() async throws {
+        let host1 = "soundsync-online-\(UUID().uuidString.lowercased()).test"
+        let host2 = "soundsync-rejoin-\(UUID().uuidString.lowercased()).test"
+        StubURLProtocol.register(
+            .http(statusCode: 200, body: #"{"um":{"AudioReactive":{"enabled":true,"sync":{"port":12000,"mode":2}}}}"#),
+            for: host1
+        )
+        StubURLProtocol.register(
+            .http(statusCode: 200, body: #"{"um":{"AudioReactive":{"enabled":true,"sync":{"port":12001,"mode":2}}}}"#),
+            for: host2
+        )
+        let device1 = Shared.Device(macAddress: "01", address: host1, isHidden: false)
+        let device2 = Shared.Device(macAddress: "02", address: host2, isHidden: false)
+        try await database.insertDevicesAndSetStatuses([(device1, .connected), (device2, .disconnected)])
+        try await database.userPreferencesRepository.updateSoundSyncTargetMacs(macAddresses: ["01", "02"])
+
+        let manager = FakeSoundSyncManager()
+        let viewModel = makeViewModel(manager: manager)
+        let observeTask = Task { await viewModel.observe() }
+        defer { observeTask.cancel() }
+
+        try await waitUntil { viewModel.selectedDeviceMacs == ["01", "02"] }
+        await viewModel.start()
+        try await waitUntil {
+            await manager.lastStartedTargets == [SoundSyncTarget(address: host1, port: 12000)]
+        }
+
+        database.deviceConnectionManager.updateDeviceState(
+            deviceWithState: Shared.DeviceWithState(
+                device: device2,
+                stateInfo: nil,
+                websocketStatus: .connected,
+                updateVersionTag: nil
+            )
+        )
+
+        try await waitUntil {
+            await manager.lastStartedTargets == [
+                SoundSyncTarget(address: host1, port: 12000),
+                SoundSyncTarget(address: host2, port: 12001)
+            ]
+        }
+        await viewModel.stop()
+    }
+
     private func makeViewModel(manager: FakeSoundSyncManager) -> SoundSyncViewModel {
         SoundSyncViewModel(
             soundSyncManager: manager,
             userPreferencesRepository: database.userPreferencesRepository,
-            deviceConnectionManager: database.deviceConnectionManager
+            deviceConnectionManager: database.deviceConnectionManager,
+            deviceConfigService: database.soundSyncDeviceConfigService
         )
     }
 
@@ -441,6 +466,7 @@ private extension SoundSyncViewModelTests {
             soundSyncManager: manager,
             userPreferencesRepository: database.userPreferencesRepository,
             deviceConnectionManager: database.deviceConnectionManager,
+            deviceConfigService: database.soundSyncDeviceConfigService,
             openSettings: openSettings
         )
     }

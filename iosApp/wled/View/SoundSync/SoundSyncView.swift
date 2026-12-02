@@ -14,6 +14,7 @@ struct SoundSyncView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @State private var showDevicePicker: Bool = false
+    @State private var showWarningsSheet: Bool = false
 
     var body: some View {
         NavigationStack {
@@ -29,8 +30,6 @@ struct SoundSyncView: View {
                 }
 
                 gainSection
-
-                portSection
             }
             .holidayFormSurface()
             .navigationTitle("Sound Sync")
@@ -57,10 +56,21 @@ struct SoundSyncView: View {
             }
             .onAppear {
                 viewModel.refreshPermissionState()
+                Task {
+                    await viewModel.refreshTargetConfigs()
+                }
             }
             .onChange(of: scenePhase) { _, newPhase in
                 if newPhase == .active {
                     viewModel.refreshPermissionState()
+                    Task {
+                        await viewModel.refreshTargetConfigs()
+                    }
+                }
+            }
+            .onChange(of: viewModel.incompatibleSelectedDevices.isEmpty) { _, isEmpty in
+                if isEmpty {
+                    showWarningsSheet = false
                 }
             }
             .sheet(isPresented: $showDevicePicker) {
@@ -77,6 +87,9 @@ struct SoundSyncView: View {
                     ),
                     title: "Select Target Devices"
                 )
+            }
+            .sheet(isPresented: $showWarningsSheet) {
+                SoundSyncWarningsSheet(warnings: viewModel.incompatibleSelectedDevices)
             }
         }
     }
@@ -103,6 +116,10 @@ private extension SoundSyncView {
                 Divider()
 
                 targetDevicesSection
+
+                if !viewModel.incompatibleSelectedDevices.isEmpty {
+                    warningsBanner
+                }
 
                 startStopControls
             }
@@ -155,6 +172,45 @@ private extension SoundSyncView {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    var warningsBanner: some View {
+        let count = viewModel.incompatibleSelectedDevices.count
+        return Button {
+            showWarningsSheet = true
+        } label: {
+            HStack(spacing: 12) {
+                Image(.akemi500SadCat)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 34, height: 34)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(
+                        "\(count) devices can't receive Sound Sync",
+                        comment: "Warning shown in Sound Sync when one or more selected online devices cannot receive Sound Sync."
+                    )
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.primary)
+                    Text(
+                        "Show issues",
+                        comment: "Action label inside the Sound Sync warning banner to open the list of device issues."
+                    )
+                    .font(.footnote)
+                    .foregroundStyle(.tint)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12))
+            .contentShape(RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(.plain)
     }
@@ -271,38 +327,6 @@ private extension SoundSyncView {
         }
     }
 
-    var portSection: some View {
-        Section {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text("UDP Port")
-                    Spacer()
-                    TextField(
-                        "UDP Port",
-                        text: $viewModel.portText,
-                        prompt: Text(verbatim: String(UdpSoundSyncPacket.Companion.shared.DEFAULT_PORT))
-                    )
-                    .keyboardType(.numberPad)
-                    .multilineTextAlignment(.trailing)
-                    .monospacedDigit()
-                    .disabled(viewModel.isRunning)
-                    .frame(maxWidth: 120)
-                }
-
-                if !viewModel.isPortValid {
-                    Text("Enter a valid port between 1 and 65535")
-                        .font(.caption)
-                        .foregroundStyle(.red)
-                } else {
-                    Text("UDP port used to send audio data. Must match the port set in your WLED devices' audio sync settings (default: 11988).")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .padding(.vertical, 4)
-        }
-    }
-
     var visualizationSection: some View {
         Section("Frequency visualization") {
             FrequencyVisualizationView(
@@ -362,7 +386,7 @@ private extension SoundSyncView {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
-            .disabled(!viewModel.canStart)
+            .disabled(!viewModel.canStart || viewModel.isStarting)
         }
     }
 }
@@ -547,7 +571,8 @@ private extension AgcMode {
     SoundSyncView(
         viewModel: SoundSyncViewModel(
             userPreferencesRepository: AppDatabase.shared.userPreferencesRepository,
-            deviceConnectionManager: AppDatabase.shared.deviceConnectionManager
+            deviceConnectionManager: AppDatabase.shared.deviceConnectionManager,
+            deviceConfigService: AppDatabase.shared.soundSyncDeviceConfigService
         )
     )
 }

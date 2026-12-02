@@ -17,7 +17,6 @@ struct SoundSyncState: Equatable, Sendable {
     var agcEnabled: Bool = false
     var agcMode: AgcMode = .normal
     var squelch: Int32 = SoundSyncProcessor.Companion.shared.DEFAULT_SQUELCH
-    var port: Int32 = UdpSoundSyncPacket.Companion.shared.DEFAULT_PORT
     var fftChannels: [UInt8] = Array(repeating: 0, count: Int(UdpSoundSyncPacket.Companion.shared.FFT_CHANNEL_COUNT))
     var sampleLevel: Float = 0
     var isPeak: Bool = false
@@ -30,8 +29,7 @@ struct SoundSyncStartConfig: Equatable, Sendable {
     var agcEnabled: Bool = false
     var agcMode: AgcMode = .normal
     var squelch: Int32 = SoundSyncProcessor.Companion.shared.DEFAULT_SQUELCH
-    var port: Int32 = UdpSoundSyncPacket.Companion.shared.DEFAULT_PORT
-    var deviceAddresses: [String] = []
+    var targets: [SoundSyncTarget] = []
 }
 
 /// Protocol abstracting `SoundSyncManager` for dependency injection and testing.
@@ -46,7 +44,7 @@ protocol SoundSyncManaging: Sendable {
     func setAgcEnabled(_ enabled: Bool) async
     func setAgcMode(_ mode: AgcMode) async
     func setSquelch(_ squelch: Int32) async
-    func updateDeviceAddresses(_ addresses: [String]) async
+    func updateTargets(_ targets: [SoundSyncTarget]) async
 }
 
 /// Coordinates microphone audio capture, shared KMP DSP processing, and UDP packet sending
@@ -132,7 +130,7 @@ actor SoundSyncManager: SoundSyncManaging {
 
     /// Starts sound sync with the given configuration.
     ///
-    /// - Parameter config: Initial gain, AGC, squelch, UDP port, and target device addresses.
+    /// - Parameter config: Initial gain, AGC, squelch, and unicast target endpoints.
     /// - Returns: `true` if started successfully.
     func start(_ config: SoundSyncStartConfig) async -> Bool {
         if _state.isRunning || isStarting {
@@ -143,8 +141,6 @@ actor SoundSyncManager: SoundSyncManaging {
         let startGeneration = lifecycleGeneration
         isStarting = true
 
-        let packetCompanion = UdpSoundSyncPacket.Companion.shared
-        let clampedPort = min(max(config.port, packetCompanion.MIN_PORT), packetCompanion.MAX_PORT)
         processor.reset()
         processor.setGain(gain: config.gain)
         processor.setAgcEnabled(enabled: config.agcEnabled)
@@ -159,12 +155,11 @@ actor SoundSyncManager: SoundSyncManaging {
             $0.agcEnabled = config.agcEnabled
             $0.agcMode = config.agcMode
             $0.squelch = clampedSquelch
-            $0.port = clampedPort
             $0.errorMessage = nil
         }
 
-        let sender = UdpSoundSyncSender(port: UInt16(clampedPort))
-        await sender.updateUnicastAddresses(config.deviceAddresses)
+        let sender = UdpSoundSyncSender()
+        await sender.updateUnicastTargets(config.targets)
 
         guard isStarting, lifecycleGeneration == startGeneration else {
             await sender.close()
@@ -328,9 +323,9 @@ actor SoundSyncManager: SoundSyncManaging {
         updateState { $0.squelch = clamped }
     }
 
-    /// Updates the list of device addresses for unicast sending.
-    func updateDeviceAddresses(_ addresses: [String]) async {
-        await udpSender?.updateUnicastAddresses(addresses)
+    /// Updates the list of target endpoints for unicast sending.
+    func updateTargets(_ targets: [SoundSyncTarget]) async {
+        await udpSender?.updateUnicastTargets(targets)
     }
 
     // MARK: - Private

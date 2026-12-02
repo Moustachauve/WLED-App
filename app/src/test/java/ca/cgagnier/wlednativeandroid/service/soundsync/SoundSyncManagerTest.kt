@@ -2,13 +2,21 @@ package ca.cgagnier.wlednativeandroid.service.soundsync
 
 import android.content.Context
 import ca.cgagnier.wlednativeandroid.model.Device
+import ca.cgagnier.wlednativeandroid.model.wledapi.AudioReactiveConfig
+import ca.cgagnier.wlednativeandroid.model.wledapi.AudioReactiveSyncConfig
+import ca.cgagnier.wlednativeandroid.model.wledapi.DeviceConfig
+import ca.cgagnier.wlednativeandroid.model.wledapi.UserModConfig
 import ca.cgagnier.wlednativeandroid.repository.UserPreferencesRepository
 import ca.cgagnier.wlednativeandroid.service.DeviceConnectionManager
+import ca.cgagnier.wlednativeandroid.service.api.ApiResponse
+import ca.cgagnier.wlednativeandroid.service.api.DeviceApi
+import ca.cgagnier.wlednativeandroid.service.api.DeviceApiFactory
 import ca.cgagnier.wlednativeandroid.service.soundsync.audio.AudioSource
 import ca.cgagnier.wlednativeandroid.service.soundsync.dsp.AgcMode
 import ca.cgagnier.wlednativeandroid.service.soundsync.dsp.SoundSyncProcessor
 import ca.cgagnier.wlednativeandroid.service.websocket.DeviceWithState
 import ca.cgagnier.wlednativeandroid.service.websocket.WebsocketStatus
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
@@ -182,15 +190,19 @@ class SoundSyncManagerTest {
         manager.start(gain = 1.0f)
         advanceUntilIdle()
 
-        assertEquals(listOf("192.168.1.10"), sender.unicastAddresses)
+        assertEquals(listOf(SoundSyncUnicastTarget("192.168.1.10")), sender.unicastTargets)
     }
 
-    private fun kotlinx.coroutines.test.TestScope.startedSender(deviceFlows: DeviceFlows): FakeSoundSyncPacketSender {
+    private fun kotlinx.coroutines.test.TestScope.startedSender(
+        deviceFlows: DeviceFlows,
+        configPortsByAddress: Map<String, Int> = emptyMap(),
+    ): FakeSoundSyncPacketSender {
         val sender = FakeSoundSyncPacketSender()
         val manager = createManager(
             audioSource = FakeAudioSource(permissionGranted = true, startResult = true),
             sender = sender,
             deviceFlows = deviceFlows,
+            configPortsByAddress = configPortsByAddress,
         )
         manager.start(gain = 1.0f)
         advanceUntilIdle()
@@ -198,19 +210,31 @@ class SoundSyncManagerTest {
     }
 
     @Test
-    fun deviceListObservation_addsTargetWhenSelectedOfflineDeviceComesOnline() = runTest {
+    fun deviceListObservation_addsTargetAndFetchesConfigPortWhenSelectedOfflineDeviceComesOnline() = runTest {
         val device1 = deviceWithState("01", "192.168.1.10", WebsocketStatus.CONNECTED)
         val device2 = deviceWithState("02", "192.168.1.11", WebsocketStatus.DISCONNECTED)
         val deviceFlows = DeviceFlows(
             devices = MutableStateFlow(listOf(device1, device2)),
             targetMacs = MutableStateFlow(setOf("01", "02")),
         )
-        val sender = startedSender(deviceFlows)
-        assertEquals(listOf("192.168.1.10"), sender.unicastAddresses)
+        val sender = startedSender(
+            deviceFlows = deviceFlows,
+            configPortsByAddress = mapOf(
+                "192.168.1.10" to 12000,
+                "192.168.1.11" to 12001,
+            ),
+        )
+        assertEquals(listOf(SoundSyncUnicastTarget("192.168.1.10", 12000)), sender.unicastTargets)
 
         deviceFlows.devices.value = listOf(device1, device2.copy(websocketStatus = WebsocketStatus.CONNECTED))
         advanceUntilIdle()
-        assertEquals(listOf("192.168.1.10", "192.168.1.11"), sender.unicastAddresses)
+        assertEquals(
+            listOf(
+                SoundSyncUnicastTarget("192.168.1.10", 12000),
+                SoundSyncUnicastTarget("192.168.1.11", 12001),
+            ),
+            sender.unicastTargets,
+        )
     }
 
     @Test
@@ -222,11 +246,14 @@ class SoundSyncManagerTest {
             targetMacs = MutableStateFlow(setOf("01", "02")),
         )
         val sender = startedSender(deviceFlows)
-        assertEquals(listOf("192.168.1.10", "192.168.1.11"), sender.unicastAddresses)
+        assertEquals(
+            listOf(SoundSyncUnicastTarget("192.168.1.10"), SoundSyncUnicastTarget("192.168.1.11")),
+            sender.unicastTargets,
+        )
 
         deviceFlows.targetMacs.value = setOf("02")
         advanceUntilIdle()
-        assertEquals(listOf("192.168.1.11"), sender.unicastAddresses)
+        assertEquals(listOf(SoundSyncUnicastTarget("192.168.1.11")), sender.unicastTargets)
     }
 
     @Test
@@ -237,13 +264,13 @@ class SoundSyncManagerTest {
             targetMacs = MutableStateFlow(setOf("01")),
         )
         val sender = startedSender(deviceFlows)
-        assertEquals(listOf("192.168.1.10"), sender.unicastAddresses)
+        assertEquals(listOf(SoundSyncUnicastTarget("192.168.1.10")), sender.unicastTargets)
 
         deviceFlows.isPaused.value = true
         deviceFlows.devices.value = listOf(onlineDevice.copy(websocketStatus = WebsocketStatus.DISCONNECTED))
         advanceUntilIdle()
 
-        assertEquals(listOf("192.168.1.10"), sender.unicastAddresses)
+        assertEquals(listOf(SoundSyncUnicastTarget("192.168.1.10")), sender.unicastTargets)
     }
 
     @Test
@@ -262,7 +289,7 @@ class SoundSyncManagerTest {
         deviceFlows.isPaused.value = false
         advanceUntilIdle()
 
-        assertEquals(listOf("192.168.1.10"), sender.unicastAddresses)
+        assertEquals(listOf(SoundSyncUnicastTarget("192.168.1.10")), sender.unicastTargets)
     }
 
     @Test
@@ -318,6 +345,7 @@ class SoundSyncManagerTest {
         audioSource: AudioSource,
         sender: FakeSoundSyncPacketSender = FakeSoundSyncPacketSender(),
         deviceFlows: DeviceFlows = DeviceFlows(),
+        configPortsByAddress: Map<String, Int> = emptyMap(),
         onSenderCreated: (Int, SoundSyncSendMode) -> Unit = { _, _ -> },
     ): SoundSyncManager {
         val dispatcher = StandardTestDispatcher(testScheduler)
@@ -331,10 +359,36 @@ class SoundSyncManagerTest {
             every { soundSyncTargetMacs } returns deviceFlows.targetMacs.asStateFlow()
             every { showHiddenDevices } returns MutableStateFlow(false)
         }
+        val deviceApiFactory = mockk<DeviceApiFactory> {
+            every { create(address = any<String>(), timeout = any<Long>()) } answers {
+                val address = firstArg<String>()
+                val port = configPortsByAddress[address] ?: UdpSoundSyncPacket.DEFAULT_PORT
+                mockk<DeviceApi> {
+                    coEvery { getConfig() } returns ApiResponse(
+                        code = 200,
+                        body = DeviceConfig(
+                            userMods = UserModConfig(
+                                audioReactive = AudioReactiveConfig(
+                                    enabled = true,
+                                    sync = AudioReactiveSyncConfig(port = port, mode = 2),
+                                ),
+                            ),
+                        ),
+                    )
+                }
+            }
+        }
+        val deviceConfigService = SoundSyncDeviceConfigService(
+            deviceApiFactory = deviceApiFactory,
+            coroutineScope = scope,
+            ioDispatcher = dispatcher,
+            timeProvider = { 100_000L },
+        )
         val manager = SoundSyncManager(
             context = context,
             deviceConnectionManager = deviceConnectionManager,
             preferencesRepository = preferencesRepository,
+            deviceConfigService = deviceConfigService,
             coroutineScope = scope,
             ioDispatcher = dispatcher,
             audioSource = audioSource,
@@ -345,6 +399,7 @@ class SoundSyncManagerTest {
         )
         coroutineContext.job.invokeOnCompletion {
             manager.destroy()
+            deviceConfigService.destroy()
             scope.cancel()
         }
         return manager
@@ -352,7 +407,7 @@ class SoundSyncManagerTest {
 
     private class FakeSoundSyncPacketSender(private val onSend: () -> Unit = {}) : SoundSyncPacketSender {
         val sentPackets = mutableListOf<UdpSoundSyncPacket>()
-        var unicastAddresses: List<String> = emptyList()
+        var unicastTargets: List<SoundSyncUnicastTarget> = emptyList()
             private set
         var sendMode: SoundSyncSendMode = SoundSyncSendMode.UNICAST
             private set
@@ -364,8 +419,8 @@ class SoundSyncManagerTest {
             sentPackets.add(packet)
         }
 
-        override fun updateUnicastAddresses(addresses: List<String>) {
-            unicastAddresses = addresses
+        override fun updateUnicastTargets(targets: List<SoundSyncUnicastTarget>) {
+            unicastTargets = targets
         }
 
         override fun setSendMode(mode: SoundSyncSendMode) {

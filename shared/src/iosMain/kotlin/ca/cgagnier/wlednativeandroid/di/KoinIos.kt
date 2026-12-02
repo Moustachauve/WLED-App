@@ -21,6 +21,7 @@ import ca.cgagnier.wlednativeandroid.service.NetworkConnectivityManager
 import ca.cgagnier.wlednativeandroid.service.api.DeviceApiFactory
 import ca.cgagnier.wlednativeandroid.service.api.createHttpClient
 import ca.cgagnier.wlednativeandroid.service.api.github.GithubApi
+import ca.cgagnier.wlednativeandroid.service.soundsync.SoundSyncDeviceConfigService
 import ca.cgagnier.wlednativeandroid.service.update.DeviceUpdateManager
 import ca.cgagnier.wlednativeandroid.service.update.ReleaseService
 import ca.cgagnier.wlednativeandroid.service.websocket.DeviceConnectionFactory
@@ -74,6 +75,7 @@ class KoinContainer private constructor(
     val deviceUpdateManager: DeviceUpdateManager get() = koin.get()
     val githubApi: GithubApi get() = koin.get()
     val deviceApiFactory: DeviceApiFactory get() = koin.get()
+    val soundSyncDeviceConfigService: SoundSyncDeviceConfigService get() = koin.get()
 
     fun close() {
         koinApplication.close()

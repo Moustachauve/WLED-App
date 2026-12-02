@@ -159,7 +159,7 @@
     <string name="sound_sync_squelch_increase">提高静噪阈值</string>
     <string name="sound_sync_squelch_description">无音乐播放时忽略低于此阈值的背景噪音。</string>
     <string name="sound_sync_port">UDP 端口</string>
-    <string name="sound_sync_port_description">用于发送音频数据的 UDP 端口。必须与 WLED 设备音频同步设置中的端口一致（默认：11988）。</string>
+    <string name="sound_sync_port_description">用于组播音频数据的 UDP 端口。必须与 WLED 设备音频同步设置中的端口一致（默认：11988）。</string>
     <string name="sound_sync_port_error">请输入 1 到 65535 之间的有效端口</string>
     <string name="sound_sync_send_mode">传输模式</string>
     <string name="sound_sync_send_mode_unicast">单播</string>
@@ -181,6 +181,17 @@
     <plurals name="sound_sync_devices_selected">
         <item quantity="other">已选择 %d 个设备</item>
     </plurals>
+    <plurals name="sound_sync_devices_cant_receive_warning">
+        <item quantity="other">%d 个设备无法接收声音同步</item>
+    </plurals>
+    <string name="sound_sync_warning_dialog_title">声音同步警告</string>
+    <string name="sound_sync_show_issues">查看问题</string>
+    <string name="sound_sync_issue_audio_reactive_missing">此设备的固件不包含 AudioReactive。</string>
+    <string name="sound_sync_issue_audio_reactive_disabled">此设备的用户模块设置中未启用 AudioReactive。</string>
+    <string name="sound_sync_issue_sync_disabled">已启用 AudioReactive，但未启用 UDP 声音同步。</string>
+    <string name="sound_sync_issue_sync_send_mode">UDP 声音同步设置为发送模式，而不是接收模式。</string>
+    <string name="sound_sync_issue_invalid_port">此设备未配置有效的 UDP 声音同步端口。</string>
+    <string name="sound_sync_issue_config_unreachable">无法从此设备读取 AudioReactive 设置。声音同步将尝试使用默认端口 (11988)。</string>
     <string name="sound_sync_start">开始声音同步</string>
     <string name="sound_sync_stop">停止声音同步</string>
     <string name="sound_sync_running">声音同步正在运行</string>

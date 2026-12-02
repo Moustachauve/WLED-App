@@ -161,7 +161,7 @@
     <string name="sound_sync_squelch_increase">Rauschsperre erhöhen</string>
     <string name="sound_sync_squelch_description">Ignoriert Hintergrundgeräusche unterhalb dieses Schwellenwerts bei Stille.</string>
     <string name="sound_sync_port">UDP-Port</string>
-    <string name="sound_sync_port_description">UDP-Port für das Senden von Audiodaten. Muss mit dem Port in den Audio-Sync-Einstellungen deiner WLED-Geräte übereinstimmen (Standard: 11988).</string>
+    <string name="sound_sync_port_description">UDP-Port für Multicast-Audiodaten. Muss mit dem Port in den Audio-Sync-Einstellungen deiner WLED-Geräte übereinstimmen (Standard: 11988).</string>
     <string name="sound_sync_port_error">Gib einen gültigen Port zwischen 1 und 65535 ein</string>
     <string name="sound_sync_send_mode">Übertragungsmodus</string>
     <string name="sound_sync_send_mode_unicast">Unicast</string>
@@ -185,6 +185,18 @@
         <item quantity="one">%d Gerät ausgewählt</item>
         <item quantity="other">%d Geräte ausgewählt</item>
     </plurals>
+    <plurals name="sound_sync_devices_cant_receive_warning">
+        <item quantity="one">%d Gerät kann Sound Sync nicht empfangen</item>
+        <item quantity="other">%d Geräte können Sound Sync nicht empfangen</item>
+    </plurals>
+    <string name="sound_sync_warning_dialog_title">Sound-Sync-Warnungen</string>
+    <string name="sound_sync_show_issues">Probleme anzeigen</string>
+    <string name="sound_sync_issue_audio_reactive_missing">Die Firmware dieses Geräts enthält kein AudioReactive.</string>
+    <string name="sound_sync_issue_audio_reactive_disabled">AudioReactive ist in den Usermod-Einstellungen dieses Geräts deaktiviert.</string>
+    <string name="sound_sync_issue_sync_disabled">AudioReactive ist aktiviert, aber UDP Sound Sync ist deaktiviert.</string>
+    <string name="sound_sync_issue_sync_send_mode">UDP Sound Sync ist auf den Sendemodus statt auf den Empfangsmodus eingestellt.</string>
+    <string name="sound_sync_issue_invalid_port">Auf diesem Gerät ist kein gültiger UDP-Sound-Sync-Port konfiguriert.</string>
+    <string name="sound_sync_issue_config_unreachable">AudioReactive-Einstellungen konnten nicht von diesem Gerät gelesen werden. Sound Sync verwendet den Standardport (11988).</string>
     <string name="sound_sync_start">Sound Sync starten</string>
     <string name="sound_sync_stop">Sound Sync stoppen</string>
     <string name="sound_sync_running">Sound Sync läuft</string>

@@ -4,6 +4,7 @@ import ca.cgagnier.wlednativeandroid.domain.AddressValidator
 import ca.cgagnier.wlednativeandroid.service.DeviceConnectionManager
 import ca.cgagnier.wlednativeandroid.service.DeviceConnectionManagerConfig
 import ca.cgagnier.wlednativeandroid.service.DeviceFirstContactService
+import ca.cgagnier.wlednativeandroid.service.soundsync.SoundSyncDeviceConfigService
 import ca.cgagnier.wlednativeandroid.service.update.DeviceUpdateManager
 import ca.cgagnier.wlednativeandroid.service.update.ReleaseService
 import ca.cgagnier.wlednativeandroid.service.update.UpdateTagResolver
@@ -20,6 +21,15 @@ internal val sharedDomainModule: Module
         singleOf(::DeviceUpdateManager)
         single<UpdateTagResolver> { get<DeviceUpdateManager>() }
         single { DeviceConnectionManagerConfig() }
+        single {
+            SoundSyncDeviceConfigService(
+                deviceApiFactory = get(),
+                coroutineScope = get(),
+                ioDispatcher = get(IO_DISPATCHER),
+            )
+        } onClose {
+            it?.destroy()
+        }
         single {
             DeviceConnectionManager(
                 store = get(),

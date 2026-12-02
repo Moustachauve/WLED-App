@@ -1,6 +1,7 @@
 package ca.cgagnier.wlednativeandroid.service.api
 
 import io.ktor.client.HttpClientConfig
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.contentnegotiation.ContentTypeMergeStrategy
 import io.ktor.client.plugins.websocket.WebSockets
@@ -14,6 +15,7 @@ import kotlin.time.Duration.Companion.seconds
  * platform engine (OkHttp on Android, Darwin on iOS).
  */
 fun HttpClientConfig<*>.installDeviceHttpClientDefaults(json: Json = defaultJson) {
+    install(HttpTimeout)
     install(ContentNegotiation) {
         // Avoid appending Accept: application/json when a request explicitly sets Accept
         // (e.g. GitHub binary downloads).

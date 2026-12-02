@@ -58,6 +58,19 @@ internal val SAMPLE_STATE_JSON = """
     }
 """.trimIndent()
 
+internal val SAMPLE_CFG_JSON = """
+    {
+        "rev": [1, 0],
+        "id": { "name": "WLED Office" },
+        "um": {
+            "AudioReactive": {
+                "enabled": true,
+                "sync": { "port": 11990, "mode": 2 }
+            }
+        }
+    }
+""".trimIndent()
+
 /**
  * Records every request sent through a [MockEngine] and replies with [handler].
  */

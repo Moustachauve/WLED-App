@@ -76,19 +76,7 @@ struct DevicePickerSheet: View {
                     .listStyle(.plain)
                     .safeAreaInset(edge: .top, spacing: 0) {
                         if case .multi = selectionMode {
-                            VStack(spacing: 0) {
-                                Text(
-                                    "\(selectedVisibleCount) devices selected",
-                                    comment: "Count of selected devices shown at the top of the multi-select device picker."
-                                )
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.horizontal, 16)
-                                .padding(.vertical, 8)
-                                Divider()
-                            }
-                            .background(.bar)
+                            multiSelectHeader
                         }
                     }
                 }
@@ -108,24 +96,57 @@ struct DevicePickerSheet: View {
                             dismiss()
                         }
                     }
-                    if !visibleDevices.isEmpty {
-                        ToolbarItemGroup(placement: .bottomBar) {
-                            Button("Select All") {
-                                draftSelection.formUnion(visibleMacs)
-                            }
-                            .disabled(allVisibleSelected)
-
-                            Spacer()
-
-                            Button("Deselect All") {
-                                draftSelection.subtract(visibleMacs)
-                            }
-                            .disabled(!anyVisibleSelected)
-                        }
-                    }
                 }
             }
         }
+    }
+
+    private var multiSelectHeader: some View {
+        VStack(spacing: 0) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    selectedCountText
+                    Spacer(minLength: 8)
+                    selectionActionButtons
+                }
+                .lineLimit(1)
+                .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 6) {
+                    selectedCountText
+                    selectionActionButtons
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            Divider()
+        }
+        .background(.bar)
+    }
+
+    private var selectedCountText: some View {
+        Text(
+            "\(selectedVisibleCount) devices selected",
+            comment: "Count of selected devices shown at the top of the multi-select device picker."
+        )
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+    }
+
+    private var selectionActionButtons: some View {
+        HStack(spacing: 12) {
+            Button("Select All") {
+                draftSelection.formUnion(visibleMacs)
+            }
+            .disabled(allVisibleSelected)
+
+            Button("Deselect All") {
+                draftSelection.subtract(visibleMacs)
+            }
+            .disabled(!anyVisibleSelected)
+        }
+        .font(.subheadline.weight(.medium))
+        .buttonStyle(.borderless)
     }
 
     @ViewBuilder

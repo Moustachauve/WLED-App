@@ -3,6 +3,7 @@ package ca.cgagnier.wlednativeandroid.service.api
 import ca.cgagnier.wlednativeandroid.model.Device
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.HttpRequestTimeoutException
+import io.ktor.client.plugins.HttpTimeoutCapability
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -51,6 +52,16 @@ class DeviceApiFactoryTest {
         val device = Device(macAddress = "AABBCCDDEEFF", address = "10.0.0.42")
 
         assertEquals("http://10.0.0.42/json/info", requestedUrlFor(factory.create(device, timeout = 5)))
+    }
+
+    @Test
+    fun createWithTimeoutSetsPerRequestTimeoutCapability() = runTest {
+        factory.create(address = "10.0.0.42", timeout = 5L).getInfo()
+
+        val timeoutConfig = engine.lastRequest.getCapabilityOrNull(HttpTimeoutCapability)
+        assertEquals(5_000L, timeoutConfig?.requestTimeoutMillis)
+        assertEquals(5_000L, timeoutConfig?.connectTimeoutMillis)
+        assertEquals(5_000L, timeoutConfig?.socketTimeoutMillis)
     }
 
     @Test

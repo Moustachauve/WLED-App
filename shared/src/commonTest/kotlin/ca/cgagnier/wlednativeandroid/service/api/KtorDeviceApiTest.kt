@@ -94,6 +94,35 @@ class KtorDeviceApiTest {
 
     // endregion
 
+    // region getConfig
+
+    @Test
+    fun getConfigSendsGetToJsonCfgAndDecodesAudioReactive() = runTest {
+        val engine = respondingWith(SAMPLE_CFG_JSON)
+
+        val response = engine.api().getConfig()
+
+        assertEquals(HttpMethod.Get, engine.lastRequest.method)
+        assertEquals("http://10.0.0.100/json/cfg", engine.lastRequest.url.toString())
+        assertTrue(response.isSuccessful)
+        assertEquals(true, response.body?.userMods?.audioReactive?.enabled)
+        assertEquals(11990, response.body?.userMods?.audioReactive?.sync?.port)
+        assertEquals(2, response.body?.userMods?.audioReactive?.sync?.mode)
+    }
+
+    @Test
+    fun getConfigReturnsErrorBodyOnHttpError() = runTest {
+        val response = respondingWith("Not Found", HttpStatusCode.NotFound, ContentType.Text.Plain)
+            .api()
+            .getConfig()
+
+        assertEquals(404, response.code)
+        assertNull(response.body)
+        assertEquals("Not Found", response.errorBody)
+    }
+
+    // endregion
+
     // region postJson
 
     @Test
