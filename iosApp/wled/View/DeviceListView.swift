@@ -314,7 +314,7 @@ struct DeviceListView: View {
     private var detailView: some View {
         if let device = navigation.selection {
             NavigationStack(path: navigation.detailPathBinding) {
-                DeviceView(device: device)
+                DeviceView(device: device, database: database)
             }
         } else {
             ContentUnavailableView {
@@ -502,14 +502,8 @@ struct ConfirmDeleteDeviceDialog: View {
                 Text("Delete Device?")
                     .font(.title3.bold())
 
-                Card(
-                    style: .device(color: device.currentColor),
-                    winterSeed: WinterFrostSeed.from(device.device.macAddress),
-                    winterLedColor: device.isOnline ? device.currentColor : nil
-                ) {
-                    DeviceInfoTwoRows(device: device)
-                }
-                .winterHolidayCardTopPadding()
+                DeviceInfoCard(device: device)
+                    .winterHolidayCardTopPadding()
 
                 HStack {
                     Spacer()

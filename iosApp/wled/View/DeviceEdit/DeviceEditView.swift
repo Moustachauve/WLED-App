@@ -24,16 +24,10 @@ struct DeviceEditView: View {
     var body: some View {
         Form {
             Section {
-                Card(
-                    style: .device(color: device.currentColor),
-                    winterSeed: WinterFrostSeed.from(device.device.macAddress),
-                    winterLedColor: device.isOnline ? device.currentColor : nil
-                ) {
-                    DeviceInfoTwoRows(device: device)
-                }
-                .winterHolidayCardTopPadding()
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
+                DeviceInfoCard(device: device)
+                    .winterHolidayCardTopPadding()
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
             }
 
             Section("Custom Name") {
