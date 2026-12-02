@@ -502,7 +502,11 @@ struct ConfirmDeleteDeviceDialog: View {
                 Text("Delete Device?")
                     .font(.title3.bold())
 
-                Card(style: .device(color: device.currentColor)) {
+                Card(
+                    style: .device(color: device.currentColor),
+                    winterSeed: WinterFrostSeed.from(device.device.macAddress),
+                    winterLedColor: device.isOnline ? device.currentColor : nil
+                ) {
                     DeviceInfoTwoRows(device: device)
                 }
 

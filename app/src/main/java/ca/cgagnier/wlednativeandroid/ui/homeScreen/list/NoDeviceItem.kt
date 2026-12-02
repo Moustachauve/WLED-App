@@ -25,6 +25,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ca.cgagnier.wlednativeandroid.R
 import ca.cgagnier.wlednativeandroid.ui.theme.holiday.holidayParticles
+import ca.cgagnier.wlednativeandroid.ui.theme.holiday.winterHolidayButtonDecoration
+
+private const val ADD_DEVICE_BUTTON_SEED = 401
 
 @Composable
 fun NoDevicesItem(
@@ -56,7 +59,9 @@ fun NoDevicesItem(
             )
             Text(stringResource(R.string.you_dont_have_any_visible_devices))
             Button(
-                modifier = Modifier.padding(top = 16.dp),
+                modifier = Modifier
+                    .padding(top = 16.dp)
+                    .winterHolidayButtonDecoration(seed = ADD_DEVICE_BUTTON_SEED, isFilledPrimary = true),
                 contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                 onClick = onAddDevice,
             ) {
@@ -70,24 +75,29 @@ fun NoDevicesItem(
             }
 
             if (shouldShowHiddenDevices) {
-                Text(
-                    stringResource(R.string.some_devices_hidden),
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.padding(top = 32.dp),
-                )
-                TextButton(
-                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                    onClick = onShowHiddenDevices,
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.baseline_visibility_24),
-                        contentDescription = stringResource(R.string.show_hidden_devices),
-                        modifier = Modifier.size(ButtonDefaults.IconSize),
-                    )
-                    Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-                    Text(stringResource(R.string.show_hidden_devices))
-                }
+                ShowHiddenDevicesSection(onShowHiddenDevices = onShowHiddenDevices)
             }
         }
+    }
+}
+
+@Composable
+private fun ShowHiddenDevicesSection(onShowHiddenDevices: () -> Unit) {
+    Text(
+        stringResource(R.string.some_devices_hidden),
+        style = MaterialTheme.typography.labelLarge,
+        modifier = Modifier.padding(top = 32.dp),
+    )
+    TextButton(
+        contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+        onClick = onShowHiddenDevices,
+    ) {
+        Icon(
+            painter = painterResource(id = R.drawable.baseline_visibility_24),
+            contentDescription = stringResource(R.string.show_hidden_devices),
+            modifier = Modifier.size(ButtonDefaults.IconSize),
+        )
+        Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+        Text(stringResource(R.string.show_hidden_devices))
     }
 }

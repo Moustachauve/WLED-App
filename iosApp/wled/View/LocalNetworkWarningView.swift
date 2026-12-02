@@ -10,7 +10,7 @@ struct LocalNetworkWarningView: View {
     @ScaledMetric private var iconSize: CGFloat = 45
 
     var body: some View {
-        Card(style: .warning) {
+        Card(style: .warning, winterSeed: 901) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .resizable()
                 .scaledToFit()
@@ -46,6 +46,7 @@ struct LocalNetworkWarningView: View {
                     .foregroundStyle(.white)
             }
             .buttonStyle(.borderedProminent)
+            .winterHolidayButtonDecoration(seed: 902, cornerRadius: 14, isFilledPrimary: true)
             .controlSize(.large)
             .tint(.red)
         }

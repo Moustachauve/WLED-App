@@ -4,6 +4,7 @@ import Shared
 private typealias State = SwiftUI.State
 
 struct DeviceEditView: View {
+    @Environment(\.activeHolidayTheme) private var activeHolidayTheme
     @State private var viewModel: DeviceEditViewModel
     private var device: DeviceWithState
 
@@ -24,9 +25,14 @@ struct DeviceEditView: View {
     var body: some View {
         Form {
             Section {
-                Card(style: .device(color: device.currentColor)) {
+                Card(
+                    style: .device(color: device.currentColor),
+                    winterSeed: WinterFrostSeed.from(device.device.macAddress),
+                    winterLedColor: device.isOnline ? device.currentColor : nil
+                ) {
                     DeviceInfoTwoRows(device: device)
                 }
+                .padding(.top, activeHolidayTheme == .winterHolidays ? 5 : 0)
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
             }

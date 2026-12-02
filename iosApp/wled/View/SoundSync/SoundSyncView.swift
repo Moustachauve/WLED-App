@@ -336,6 +336,7 @@ private extension SoundSyncView {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
+                .winterHolidayButtonDecoration(seed: 202, cornerRadius: 20, isFilledPrimary: true)
             }
         } else if viewModel.isPermissionDenied {
             VStack(spacing: 8) {
@@ -351,6 +352,7 @@ private extension SoundSyncView {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
+                .winterHolidayButtonDecoration(seed: 202, cornerRadius: 20, isFilledPrimary: true)
             }
         } else {
             Button {
@@ -362,6 +364,7 @@ private extension SoundSyncView {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .winterHolidayButtonDecoration(seed: 202, cornerRadius: 20, isFilledPrimary: true)
             .disabled(!viewModel.canStart)
         }
     }

@@ -5,6 +5,7 @@ private typealias State = SwiftUI.State
 
 struct DeviceListItemView: View {
     @Environment(\.colorScheme) var colorScheme
+    @Environment(\.activeHolidayTheme) private var activeHolidayTheme
     var device: DeviceWithState
 
     var isSelected: Bool = false
@@ -21,7 +22,14 @@ struct DeviceListItemView: View {
         ? fixedDeviceColor.opacity(DeviceSelectionStyle.Style.selectedOpacity)
         : fixedDeviceColor.opacity(DeviceSelectionStyle.Style.unselectedOpacity)
 
-        Card(style: .device(color: backgroundColor)) {
+        let winterSeed = WinterFrostSeed.from(device.device.macAddress)
+        let winterLedColor: Color? = device.isOnline ? device.currentColor : nil
+
+        Card(
+            style: .device(color: backgroundColor),
+            winterSeed: winterSeed,
+            winterLedColor: winterLedColor
+        ) {
             HStack {
                 DeviceInfoTwoRows(device: device)
 
@@ -43,7 +51,12 @@ struct DeviceListItemView: View {
         }
         .applyDeviceSelectionStyle(isSelected: isSelected, color: fixedDeviceColor)
         .animation(.linear(duration: 0.3), value: fixedDeviceColor)
-        .listRowInsets(EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8))
+        .listRowInsets(EdgeInsets(
+            top: activeHolidayTheme == .winterHolidays ? 7 : 4,
+            leading: 8,
+            bottom: 4,
+            trailing: 8
+        ))
         .onAppear {
             brightness = Double(device.stateInfo?.state.brightness?.intValue ?? 0)
         }

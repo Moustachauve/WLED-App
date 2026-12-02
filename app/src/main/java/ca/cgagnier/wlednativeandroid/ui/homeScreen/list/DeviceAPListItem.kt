@@ -18,6 +18,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ca.cgagnier.wlednativeandroid.R
 import ca.cgagnier.wlednativeandroid.ui.theme.holiday.holidayCardContainerColor
+import ca.cgagnier.wlednativeandroid.ui.theme.holiday.winterHolidayCardDecoration
+import ca.cgagnier.wlednativeandroid.ui.theme.holiday.winterHolidayCardTopPadding
+
+private const val AP_CARD_CORNER_RADIUS_DP = 28
+private const val AP_CARD_WINTER_SEED = 901
 
 @Composable
 fun DeviceAPListItem(modifier: Modifier = Modifier, isSelected: Boolean = false, onClick: () -> Unit = {}) {
@@ -30,7 +35,11 @@ fun DeviceAPListItem(modifier: Modifier = Modifier, isSelected: Boolean = false,
 
     OutlinedCard(
         modifier = modifier
-            .padding(bottom = 16.dp),
+            .padding(top = winterHolidayCardTopPadding(), bottom = 16.dp)
+            .winterHolidayCardDecoration(
+                seed = AP_CARD_WINTER_SEED,
+                cornerRadius = AP_CARD_CORNER_RADIUS_DP.dp,
+            ),
         colors = CardDefaults.outlinedCardColors(
             containerColor = holidayCardContainerColor(cardColor),
             contentColor = contentColorFor(cardColor),
