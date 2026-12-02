@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
@@ -20,7 +21,9 @@ import ca.cgagnier.wlednativeandroid.service.websocket.DeviceWithState
 import ca.cgagnier.wlednativeandroid.ui.preview.DevicePreviewParameterProvider
 import ca.cgagnier.wlednativeandroid.ui.theme.DeviceTheme
 import ca.cgagnier.wlednativeandroid.ui.theme.WLEDNativeTheme
+import ca.cgagnier.wlednativeandroid.ui.theme.getColorFromDeviceState
 import ca.cgagnier.wlednativeandroid.ui.theme.holiday.holidayCardColors
+import ca.cgagnier.wlednativeandroid.ui.theme.holiday.winterHolidayCardDecoration
 
 private val SELECTED_BORDER_WIDTH = 1.5.dp
 
@@ -39,7 +42,7 @@ fun DeviceInfoCard(
         device = device,
         enabled = style.statusVisibility != DeviceStatusVisibility.None,
     ) {
-        DeviceCardSurface(modifier = modifier) {
+        DeviceCardSurface(device = device, modifier = modifier) {
             DeviceInfoTwoRows(
                 modifier = Modifier.weight(1f),
                 device = device,
@@ -62,6 +65,7 @@ internal fun OptionalDeviceTheme(device: DeviceWithState, enabled: Boolean, cont
 
 @Composable
 internal fun DeviceCardSurface(
+    device: DeviceWithState,
     modifier: Modifier = Modifier,
     isSelected: Boolean = false,
     contentModifier: Modifier = Modifier,
@@ -77,9 +81,13 @@ internal fun DeviceCardSurface(
     } else {
         null
     }
+    val ledAccentColor = if (device.isOnline) Color(getColorFromDeviceState(device.stateInfo?.state)) else null
 
     Card(
-        modifier = modifier,
+        modifier = modifier.winterHolidayCardDecoration(
+            seed = device.device.macAddress.hashCode(),
+            ledAccentColor = ledAccentColor,
+        ),
         colors = holidayCardColors(containerColor = containerColor),
         border = border,
     ) {

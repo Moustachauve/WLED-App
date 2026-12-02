@@ -25,6 +25,7 @@ struct DeviceEditView: View {
         Form {
             Section {
                 DeviceInfoCard(device: device)
+                    .winterHolidayCardTopPadding()
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
             }

@@ -1,11 +1,15 @@
 import Shared
 import SwiftUI
 
-private struct SplitMix64: RandomNumberGenerator {
+struct SplitMix64: RandomNumberGenerator {
     private var state: UInt64
 
     init(seed: UInt64) {
         state = seed
+    }
+
+    init(seed: Int) {
+        state = UInt64(bitPattern: Int64(seed))
     }
 
     mutating func next() -> UInt64 {
@@ -18,6 +22,11 @@ private struct SplitMix64: RandomNumberGenerator {
 
     mutating func nextUnitDouble() -> Double {
         Double(next() >> 11) / Double(1 << 53)
+    }
+
+    mutating func nextInt(upperBound: Int) -> Int {
+        guard upperBound > 0 else { return 0 }
+        return Int(next() % UInt64(upperBound))
     }
 }
 
@@ -35,6 +44,7 @@ private struct SnowflakeSpec {
 private enum SnowField {
     static let count = 38
     static let crystalStrokeWidth: CGFloat = 1.15
+    static let squareSideRatio: CGFloat = 1.72
     static let minAlpha = 0.30
     static let alphaRange = 0.32
     static let darkColor = Color(red: 0.922, green: 0.961, blue: 1.000)  // #EBF5FF
@@ -160,13 +170,14 @@ struct HolidayParticlesView: View {
             if flake.isCrystal {
                 drawCrystalFlake(in: &context, center: CGPoint(x: x, y: y), radius: flake.radius, color: color)
             } else {
-                let circleRect = CGRect(
-                    x: x - flake.radius,
-                    y: y - flake.radius,
-                    width: flake.radius * 2,
-                    height: flake.radius * 2
+                let side = flake.radius * SnowField.squareSideRatio
+                let squareRect = CGRect(
+                    x: x - side * 0.5,
+                    y: y - side * 0.5,
+                    width: side,
+                    height: side
                 )
-                context.fill(Path(ellipseIn: circleRect), with: .color(color))
+                context.fill(Path(squareRect), with: .color(color))
             }
         }
     }

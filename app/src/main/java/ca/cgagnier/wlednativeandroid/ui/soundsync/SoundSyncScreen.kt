@@ -130,6 +130,7 @@ import ca.cgagnier.wlednativeandroid.ui.theme.currentIsDarkTheme
 import ca.cgagnier.wlednativeandroid.ui.theme.holiday.HolidayTopBar
 import ca.cgagnier.wlednativeandroid.ui.theme.holiday.holidayCardColors
 import ca.cgagnier.wlednativeandroid.ui.theme.holiday.holidayParticles
+import ca.cgagnier.wlednativeandroid.ui.theme.holiday.winterHolidayCardDecoration
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.koin.androidx.compose.koinViewModel
@@ -371,7 +372,7 @@ private fun SoundSyncScrollBody(
 
 @Composable
 private fun DescriptionCard(content: @Composable ColumnScope.() -> Unit) {
-    SoundSyncCard(horizontalAlignment = Alignment.CenterHorizontally) {
+    SoundSyncCard(seed = 21, horizontalAlignment = Alignment.CenterHorizontally) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -405,7 +406,7 @@ private fun ErrorCard(error: SoundSyncError) {
         SoundSyncError.PERMISSION_REQUIRED -> R.string.sound_sync_error_permission
         SoundSyncError.CAPTURE_FAILED -> R.string.sound_sync_error_capture
     }
-    SoundSyncCard {
+    SoundSyncCard(seed = 22) {
         Text(
             text = stringResource(R.string.sound_sync_error, stringResource(messageResId)),
             style = MaterialTheme.typography.bodyMedium,
@@ -417,13 +418,15 @@ private fun ErrorCard(error: SoundSyncError) {
 @Composable
 private fun SoundSyncCard(
     modifier: Modifier = Modifier,
+    seed: Int = 1,
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .winterHolidayCardDecoration(seed = seed),
         colors = holidayCardColors(),
     ) {
         Column(
@@ -453,7 +456,7 @@ private fun SectionDivider() {
 
 @Composable
 private fun GainCard(uiState: SoundSyncUiState, actions: SoundSyncActions) {
-    SoundSyncCard {
+    SoundSyncCard(seed = 24) {
         GainSection(
             displayedGain = uiState.displayedGain,
             agcEnabled = uiState.agcEnabled,
@@ -694,7 +697,7 @@ private fun NetworkCard(
     onSendModeChanged: (SoundSyncSendMode) -> Unit,
     onPortFocusLost: () -> Unit,
 ) {
-    SoundSyncCard {
+    SoundSyncCard(seed = 25) {
         SendModeSection(
             sendMode = sendMode,
             onSendModeChanged = onSendModeChanged,
@@ -794,7 +797,7 @@ private fun VisualizationCard(latestPacketFlow: StateFlow<UdpSoundSyncPacket>) {
         }
     }
 
-    SoundSyncCard {
+    SoundSyncCard(seed = 23) {
         SectionTitle(stringResource(R.string.sound_sync_fft_visualization))
         Spacer(modifier = Modifier.height(8.dp))
         FftBarChart(

@@ -72,6 +72,7 @@ import ca.cgagnier.wlednativeandroid.ui.theme.WLEDNativeTheme
 import ca.cgagnier.wlednativeandroid.ui.theme.holiday.HolidayTopBar
 import ca.cgagnier.wlednativeandroid.ui.theme.holiday.holidayCardColors
 import ca.cgagnier.wlednativeandroid.ui.theme.holiday.holidayParticles
+import ca.cgagnier.wlednativeandroid.ui.theme.holiday.winterHolidayCardDecoration
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
@@ -321,7 +322,8 @@ private fun UpdateStatusCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 8.dp),
+            .padding(top = 8.dp)
+            .winterHolidayCardDecoration(seed = 501),
         colors = holidayCardColors(),
     ) {
         Column(

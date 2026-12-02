@@ -164,6 +164,7 @@ private fun DevicePickerRow(
         enabled = rowStyle.statusVisibility != DeviceStatusVisibility.None,
     ) {
         DeviceCardSurface(
+            device = device,
             modifier = Modifier.fillMaxWidth(),
             isSelected = isSelected,
             contentModifier = selectionMode.interactionModifier(device, isSelected),
