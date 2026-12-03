@@ -1,0 +1,5 @@
+- Holiday Themes with festive accents, twinkling lights, Winter Holiday snow, and New Year fireworks.
+- Sound Sync (Beta): live audio-reactive control over UDP with background playback and a device picker.
+- Firmware Version Browser for Official WLED, QuinLED, and MoonModules releases.
+- Compact 1x1 widgets and widget device switching.
+- Material 3 visual refresh, smoother scrolling, and bug fixes.
