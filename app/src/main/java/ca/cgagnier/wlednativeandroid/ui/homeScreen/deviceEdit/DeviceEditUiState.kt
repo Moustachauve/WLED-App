@@ -30,11 +30,12 @@ data class DeviceEditActions(
     val onDeviceHiddenChange: (Boolean) -> Unit = {},
     val onBranchChange: (Branch) -> Unit = {},
     val onCheckForUpdates: () -> Unit = {},
+    val onBrowseVersions: () -> Unit = {},
     val onSeeUpdateDetails: (String) -> Unit = {},
     val onHideUpdateDetails: () -> Unit = {},
     val onSkipUpdate: (VersionWithAssets) -> Unit = {},
     val onInstallUpdate: (VersionWithAssets) -> Unit = {},
     val onHideUpdateDisclaimer: () -> Unit = {},
     val onAcceptUpdateDisclaimer: (VersionWithAssets) -> Unit = {},
-    val onInstallFinished: (Boolean) -> Unit = {},
+    val onInstallFinished: () -> Unit = {},
 )

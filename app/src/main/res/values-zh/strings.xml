@@ -31,7 +31,6 @@
     <string name="battery_percentage">电量：</string>
     <string name="refresh_page">刷新页面</string>
     <string name="edit_device">编辑设备</string>
-    <string name="edit_device_with_name">编辑设备 - <xliff:g example="WLED" id="device_name">%1$s</xliff:g></string>
     <string name="device_is_visible">设备可见</string>
     <string name="device_is_hidden">设备隐藏</string>
     <string name="hidden_status">（隐藏）</string>
@@ -70,9 +69,7 @@
     <string name="done">完成</string>
     <string name="update_completed">更新完成！</string>
     <string name="are_you_sure">你确定吗？</string>
-    <string name="device_update_disclaimer_part1">您即将在设备上安装新版本的 WLED。如果您之前安装的是自定义版本，可能会丢失部分功能（例如，已启用的某些用户模块可能无法继续工作）。</string>
-    <string name="device_update_disclaimer_part2">如果此设备由他人为您安装，您或许应询问他们是否可以将设备更新到新版本。</string>
-    <string name="device_update_disclaimer_part3">因更新导致的任何问题，WLED 概不负责。</string>
+    <string name="device_update_disclaimer">安装新固件可能会移除自定义功能或用户模块（usermods）。如果此设备由他人配置，请先向对方确认。请自行承担风险。</string>
     <string name="install_update">安装更新</string>
     <string name="no_compatible_version_found">未找到兼容版本</string>
     <string name="no_compatible_version_found_details">未找到与您的设备兼容的版本，您需要手动更新设备。</string>
@@ -116,6 +113,8 @@
     <string name="widget_please_configure">请配置</string>
     <string name="widget_toggle_power">切换电源</string>
     <string name="widget_refresh">刷新</string>
+    <string name="widget_action_notification_channel">小部件操作</string>
+    <string name="widget_action_notification_title">正在向 WLED 设备发送命令</string>
     <string name="select_a_device">选择设备</string>
 
     <!-- Deep linking -->
@@ -141,5 +140,111 @@
     <string name="local_network_warning_body">WLED 需要本地网络访问权限才能发现并控制您的设备。</string>
     <string name="local_network_instructions">前往“设置” → “应用” → WLED → “权限” → “附近的设备”</string>
     <string name="local_network_allow_access">允许访问</string>
+
+    <!-- Sound Sync -->
+    <string name="sound_sync">声音同步</string>
+    <string name="sound_sync_description">使用 UDP 声音同步将音频响应数据发送到您的 WLED 设备。设备必须在其音频同步设置中设置为接收模式。</string>
+    <string name="sound_sync_gain">增益</string>
+    <string name="sound_sync_gain_value">%1$.1fx</string>
+    <string name="sound_sync_agc">自动增益控制</string>
+    <string name="sound_sync_agc_description">根据环境音量自动调节增益</string>
+    <string name="sound_sync_agc_mode_normal">正常</string>
+    <string name="sound_sync_agc_mode_vivid">生动</string>
+    <string name="sound_sync_agc_mode_lazy">平缓</string>
+    <string name="sound_sync_agc_mode_normal_description">平滑跟随音量变化，适合大多数场景。</string>
+    <string name="sound_sync_agc_mode_vivid_description">快速响应音量变化，呈现更显著的动态效果。</string>
+    <string name="sound_sync_agc_mode_lazy_description">调节较慢，适合频谱效果或大动态范围音乐。</string>
+    <string name="sound_sync_squelch">静噪阈值 (Squelch)</string>
+    <string name="sound_sync_squelch_decrease">降低静噪阈值</string>
+    <string name="sound_sync_squelch_increase">提高静噪阈值</string>
+    <string name="sound_sync_squelch_description">无音乐播放时忽略低于此阈值的背景噪音。</string>
+    <string name="sound_sync_port">UDP 端口</string>
+    <string name="sound_sync_port_description">用于组播音频数据的 UDP 端口。必须与 WLED 设备音频同步设置中的端口一致（默认：11988）。</string>
+    <string name="sound_sync_port_error">请输入 1 到 65535 之间的有效端口</string>
+    <string name="sound_sync_send_mode">传输模式</string>
+    <string name="sound_sync_send_mode_unicast">单播</string>
+    <string name="sound_sync_send_mode_multicast">组播</string>
+    <string name="sound_sync_send_mode_unicast_description">直接向每个已选定的在线 WLED 设备发送音频数据。在大多数 Wi-Fi 网络和 VLAN 中都能稳定工作。</string>
+    <string name="sound_sync_send_mode_multicast_description">向同一网络中的所有 WLED 设备发送单个组播流 (239.0.0.1)。如果您的路由器支持组播，适合大量设备的场景。</string>
+    <string name="sound_sync_target_devices">目标设备</string>
+    <string name="sound_sync_select_devices">选择</string>
+    <string name="sound_sync_change_devices">更改</string>
+    <string name="sound_sync_select_target_devices">选择目标设备</string>
+    <string name="sound_sync_select_all">全选</string>
+    <string name="sound_sync_deselect_all">取消全选</string>
+    <string name="sound_sync_no_devices_selected">选择要接收声音同步音频的设备。</string>
+    <string name="sound_sync_no_devices_available">暂无可用的 WLED 设备。</string>
+    <string name="sound_sync_multicast_all_devices">组播会自动向同一网络中的所有 WLED 设备发送音频。</string>
+    <plurals name="sound_sync_and_more_devices">
+        <item quantity="other">以及另外 %d 个</item>
+    </plurals>
+    <plurals name="sound_sync_devices_selected">
+        <item quantity="other">已选择 %d 个设备</item>
+    </plurals>
+    <plurals name="sound_sync_devices_cant_receive_warning">
+        <item quantity="other">%d 个设备无法接收声音同步</item>
+    </plurals>
+    <string name="sound_sync_warning_dialog_title">声音同步警告</string>
+    <string name="sound_sync_show_issues">查看问题</string>
+    <string name="sound_sync_check_again">重新检查</string>
+    <string name="sound_sync_no_issues_title">未检测到问题</string>
+    <string name="sound_sync_no_issues_message">所有已选择的设备均已准备好接收声音同步。</string>
+    <string name="sound_sync_issue_audio_reactive_missing">此设备的固件不包含 AudioReactive。</string>
+    <string name="sound_sync_issue_audio_reactive_disabled">此设备的用户模块设置中未启用 AudioReactive。</string>
+    <string name="sound_sync_issue_sync_disabled">已启用 AudioReactive，但未启用 UDP 声音同步。</string>
+    <string name="sound_sync_issue_sync_send_mode">UDP 声音同步设置为发送模式，而不是接收模式。</string>
+    <string name="sound_sync_issue_invalid_port">此设备未配置有效的 UDP 声音同步端口。</string>
+    <string name="sound_sync_issue_config_unreachable">无法从此设备读取 AudioReactive 设置。声音同步将尝试使用默认端口 (11988)。</string>
+    <string name="sound_sync_start">开始声音同步</string>
+    <string name="sound_sync_stop">停止声音同步</string>
+    <string name="sound_sync_running">声音同步正在运行</string>
+    <string name="sound_sync_permission_required">声音同步需要麦克风权限</string>
+    <string name="sound_sync_grant_permission">授予权限</string>
+    <string name="sound_sync_open_settings">打开设置</string>
+    <string name="sound_sync_error">声音同步错误：%1$s</string>
+    <string name="sound_sync_fft_visualization">频率可视化</string>
+    <string name="sound_sync_sample_level">采样电平</string>
+    <string name="sound_sync_notification_title">声音同步已开启</string>
+    <string name="sound_sync_notification_text">正在向 WLED 设备发送音频数据</string>
+    <string name="sound_sync_notification_stop">停止</string>
+    <string name="sound_sync_notification_channel">声音同步</string>
+    <string name="sound_sync_notification_channel_description">在声音同步处于活动状态时显示</string>
+    <string name="sound_sync_error_permission">需要麦克风录音权限</string>
+    <string name="sound_sync_error_capture">无法启动音频采集。</string>
+    <string name="beta_features">测试版功能</string>
+    <string name="beta_badge">测试版</string>
+    <string name="sound_sync_beta_setting">声音同步（测试版）</string>
+    <string name="sound_sync_beta_setting_description">启用声音同步测试版以提前体验此功能。</string>
+    <string name="sound_sync_beta_notice">此功能目前处于测试阶段，可能会在未来的更新中发生变化。</string>
+    <string name="ignore_validation_warning">如果此固件文件与您的硬件不匹配，跳过固件验证可能导致设备无法通过 Wi-Fi 连接。</string>
+    <string name="install_anyway">仍然安装</string>
+
+    <!-- Firmware Browser -->
+    <string name="browse_versions">其他版本与更新源</string>
+    <string name="reinstall">重新安装</string>
+    <string name="firmware_versions">固件版本</string>
+    <string name="firmware_binary">固件文件</string>
+    <string name="select_firmware_binary">选择固件文件</string>
+    <string name="installed_badge">已安装</string>
+    <string name="official_badge">官方</string>
+    <string name="switching_source_warning">您正在查看来自 %1$s 的固件，而非当前的更新源。安装前请确认所选固件文件与您的控制器硬件完全匹配。</string>
+    <string name="switching_source_disclaimer">您正在将更新源切换为 %1$s。安装不兼容的固件文件可能导致设备无法通过 Wi-Fi 连接，直到通过 USB 重新刷写。</string>
+    <string name="no_versions_available">此频道未找到版本</string>
+    <string name="loading_versions">正在加载版本…</string>
+    <string name="failed_to_load_versions">无法从 GitHub 加载版本</string>
+    <string name="retry">重试</string>
+    <string name="ota_disabled_notice">此设备已禁用 OTA 更新</string>
+    <string name="device_offline_install_notice">连接此设备以安装固件</string>
+    <string name="no_installable_binaries">此版本中没有可安装的固件文件</string>
+    <string name="select_a_version_from_the_list">从列表中选择一个固件版本</string>
+
+    <!-- Holiday Themes -->
+    <string name="holiday_themes">节日主题</string>
+    <string name="enable_holiday_themes">启用节日主题</string>
+    <string name="enable_holiday_themes_description">在节日期间显示季节性动画和节日点缀。</string>
+    <string name="holiday_theme_override">固定节日主题</string>
+    <string name="holiday_theme_automatic">自动</string>
+    <string name="holiday_theme_winter_holidays">冬季节日</string>
+    <string name="holiday_theme_new_year">新年</string>
 
 </resources>

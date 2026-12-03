@@ -9,7 +9,12 @@ plugins {
 }
 
 android {
-    compileSdk = 37
+    compileSdk {
+        version =
+            release(37) {
+                minorApiLevel = 1
+            }
+    }
 
     defaultConfig {
         applicationId = "ca.cgagnier.wlednativeandroid"
@@ -114,7 +119,6 @@ android {
 
 dependencies {
     implementation(project(":shared"))
-    implementation(libs.androidx.graphics.shapes)
     implementation(libs.androidx.compose.ui.geometry)
     implementation(libs.androidx.compose.runtime)
     val composeBom = platform(libs.androidx.compose.bom)
@@ -148,6 +152,7 @@ dependencies {
     implementation(libs.androidx.ui)
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.ui.tooling.preview)
+    implementation(libs.androidx.work.runtime)
     implementation(libs.core.ktx)
     implementation(libs.datastore)
     implementation(libs.datastore.core)
@@ -172,7 +177,6 @@ dependencies {
     implementation(libs.protobuf.javalite)
     implementation(libs.semver)
     implementation(libs.kermit)
-    implementation(libs.compose.material.icons)
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.selfie.runner.junit5)
     testImplementation(libs.mockk)
@@ -185,7 +189,7 @@ protobuf {
     // Configures the Protobuf compilation and the protoc executable
     protoc {
         // Downloads from the repositories
-        artifact = libs.protoc.get().toString()
+        artifact = "com.google.protobuf:protoc:${libs.versions.protobufJavalite.get()}"
     }
 
     // Generates the java Protobuf-lite code for the Protobufs in this project

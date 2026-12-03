@@ -32,12 +32,12 @@ internal fun DeviceApiFactory.Companion.createHttpClient(
                 onConfigureSession(this)
             }
         }
+        installDeviceHttpClientDefaults(json)
         install(HttpTimeout) {
             // The Darwin engine only honours the socket timeout, applied as the NSURLRequest
             // timeoutInterval (an idle timeout); it has no separate connect timeout.
             socketTimeoutMillis = timeoutSeconds * DeviceApiFactory.MILLIS_PER_SECOND
         }
-        installDeviceHttpClientDefaults(json)
     }
 }
 

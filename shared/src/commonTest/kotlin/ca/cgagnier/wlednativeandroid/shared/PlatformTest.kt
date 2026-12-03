@@ -13,4 +13,9 @@ class PlatformTest {
     fun testCurrentTimeMillisIsPositive() {
         assertTrue(currentTimeMillis() > 0)
     }
+
+    @Test
+    fun testCurrentLocalDateDoesNotThrow() {
+        currentLocalDate()
+    }
 }

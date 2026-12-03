@@ -13,7 +13,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,8 +29,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation3.runtime.rememberNavBackStack
 import ca.cgagnier.wlednativeandroid.R
 import ca.cgagnier.wlednativeandroid.ui.components.ChangelogBottomSheet
+import ca.cgagnier.wlednativeandroid.ui.components.blurredDialogProperties
 import ca.cgagnier.wlednativeandroid.ui.theme.ThemeViewModel
 import ca.cgagnier.wlednativeandroid.ui.theme.WLEDNativeTheme
 import org.koin.androidx.viewmodel.ext.android.viewModel
@@ -45,22 +48,30 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         splashScreen.setKeepOnScreenCondition {
-            themeViewModel.theme.value == null
+            themeViewModel.themeState.value == null
         }
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        viewModel.handleIntent(intent)
+        // Only handle the launch intent once so deep links don't replay on recreation
+        if (savedInstanceState == null) {
+            viewModel.handleIntent(intent)
+        }
 
         setContent {
             WLEDNativeTheme(themeViewModel = themeViewModel) {
+                val backStack = rememberNavBackStack(DeviceListDetailKey)
                 DeepLinkStateHandler(
                     viewModel = viewModel,
                     onNavigate = { event ->
                         navigationEvent = event
                     },
+                    onNavigateToSoundSync = {
+                        backStack.navigateToSoundSync()
+                    },
                 )
                 MainNavHost(
+                    backStack = backStack,
                     startDeviceAddress = navigationEvent,
                     openChangelogs = { changelogViewModel.showAllChangelogs() },
                 )
@@ -68,6 +79,11 @@ class MainActivity : ComponentActivity() {
             }
         }
         viewModel.downloadUpdateMetadata()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        themeViewModel.refreshDate()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -82,7 +98,11 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun DeepLinkStateHandler(viewModel: MainViewModel, onNavigate: (NavigationEvent) -> Unit) {
+private fun DeepLinkStateHandler(
+    viewModel: MainViewModel,
+    onNavigate: (NavigationEvent) -> Unit,
+    onNavigateToSoundSync: () -> Unit,
+) {
     val deepLinkState by viewModel.deepLinkState.collectAsStateWithLifecycle()
 
     // Handle navigation when device is found
@@ -90,6 +110,11 @@ private fun DeepLinkStateHandler(viewModel: MainViewModel, onNavigate: (Navigati
         when (val state = deepLinkState) {
             is DeepLinkState.NavigateToDevice -> {
                 onNavigate(state.event)
+                viewModel.clearDeepLinkState()
+            }
+
+            is DeepLinkState.NavigateToSoundSync -> {
+                onNavigateToSoundSync()
                 viewModel.clearDeepLinkState()
             }
 
@@ -116,10 +141,12 @@ private fun DeepLinkStateHandler(viewModel: MainViewModel, onNavigate: (Navigati
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DeepLinkLoadingDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = blurredDialogProperties(),
         confirmButton = {
             TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.cancel))
@@ -133,7 +160,7 @@ private fun DeepLinkLoadingDialog(onDismiss: () -> Unit) {
                     .fillMaxWidth()
                     .padding(vertical = 24.dp),
             ) {
-                CircularProgressIndicator(modifier = Modifier.size(48.dp))
+                LoadingIndicator(modifier = Modifier.size(48.dp))
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(stringResource(R.string.deep_link_loading))
             }
@@ -145,6 +172,7 @@ private fun DeepLinkLoadingDialog(onDismiss: () -> Unit) {
 private fun DeepLinkErrorDialog(message: String, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = blurredDialogProperties(),
         confirmButton = {
             TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.dismiss))

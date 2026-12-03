@@ -5,15 +5,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -30,24 +27,26 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ca.cgagnier.wlednativeandroid.BuildConfig
 import ca.cgagnier.wlednativeandroid.R
+import ca.cgagnier.wlednativeandroid.ui.components.BetaBadge
+import ca.cgagnier.wlednativeandroid.ui.components.isBetaVersion
+import ca.cgagnier.wlednativeandroid.ui.theme.holiday.HolidayStringLightsBar
+import ca.cgagnier.wlednativeandroid.ui.theme.holiday.holidayParticles
 import ca.cgagnier.wlednativeandroid.util.openUriSafely
 
 @Composable
-internal fun DrawerContent(
-    showHiddenDevices: Boolean,
-    addDevice: () -> Unit,
-    toggleShowHiddenDevices: () -> Unit,
-    openSettings: () -> Unit,
-    openChangelogs: () -> Unit,
-) {
+internal fun DrawerContent(showHiddenDevices: Boolean, showSoundSync: Boolean = false, actions: DrawerActions) {
     val uriHandler = LocalUriHandler.current
     val scrollState = rememberScrollState()
 
     Column(
-        modifier = Modifier.verticalScroll(scrollState),
+        modifier = Modifier
+            .fillMaxSize()
+            .holidayParticles()
+            .verticalScroll(scrollState),
     ) {
         DrawerHeader()
-        DrawerMainActions(addDevice, showHiddenDevices, toggleShowHiddenDevices, openSettings, openChangelogs)
+        HolidayStringLightsBar()
+        DrawerMainActions(showHiddenDevices, showSoundSync, actions)
         HorizontalDivider(modifier = Modifier.padding(12.dp))
         DrawerExternalLinks(uriHandler)
         Spacer(Modifier.height(24.dp))
@@ -71,50 +70,58 @@ private fun DrawerHeader() {
 }
 
 @Composable
-private fun DrawerMainActions(
-    addDevice: () -> Unit,
-    showHiddenDevices: Boolean,
-    toggleShowHiddenDevices: () -> Unit,
-    openSettings: () -> Unit,
-    openChangelogs: () -> Unit,
-) {
+private fun DrawerMainActions(showHiddenDevices: Boolean, showSoundSync: Boolean, actions: DrawerActions) {
     NavigationDrawerItem(
         label = { Text(text = stringResource(R.string.add_a_device)) },
         icon = {
             Icon(
-                imageVector = Icons.Filled.Add,
+                painter = painterResource(R.drawable.baseline_add_24),
                 contentDescription = stringResource(R.string.add_a_device),
             )
         },
         selected = false,
-        onClick = addDevice,
+        onClick = actions.addDevice,
         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
     )
-    ToggleHiddenDeviceButton(showHiddenDevices, toggleShowHiddenDevices)
+    ToggleHiddenDeviceButton(showHiddenDevices, actions.toggleShowHiddenDevices)
     NavigationDrawerItem(
         label = { Text(text = stringResource(R.string.show_changelog)) },
         icon = {
             Icon(
-                imageVector = Icons.Filled.Info,
+                painter = painterResource(R.drawable.baseline_info_24),
                 contentDescription = stringResource(R.string.show_changelog),
             )
         },
         selected = false,
-        onClick = openChangelogs,
+        onClick = actions.openChangelogs,
         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
     )
     NavigationDrawerItem(
         label = { Text(text = stringResource(R.string.settings)) },
         icon = {
             Icon(
-                imageVector = Icons.Filled.Settings,
+                painter = painterResource(R.drawable.baseline_settings_24),
                 contentDescription = stringResource(R.string.settings),
             )
         },
         selected = false,
-        onClick = openSettings,
+        onClick = actions.openSettings,
         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
     )
+    if (showSoundSync) {
+        NavigationDrawerItem(
+            label = { Text(text = stringResource(R.string.sound_sync)) },
+            icon = {
+                Icon(
+                    painter = painterResource(id = R.drawable.baseline_graphic_eq_24),
+                    contentDescription = stringResource(R.string.sound_sync),
+                )
+            },
+            selected = false,
+            onClick = actions.openSoundSync,
+            modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+        )
+    }
 }
 
 @Composable
@@ -155,10 +162,18 @@ private fun DrawerVersionInfo() {
     ) {
         val debugString =
             if (BuildConfig.BUILD_TYPE != "release") " - ${BuildConfig.BUILD_TYPE}" else ""
-        Text(
-            "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})$debugString",
-            style = MaterialTheme.typography.bodyMedium,
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})$debugString",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            if (isBetaVersion(BuildConfig.VERSION_NAME)) {
+                BetaBadge()
+            }
+        }
         Text(
             BuildConfig.APPLICATION_ID,
             style = MaterialTheme.typography.bodySmall,

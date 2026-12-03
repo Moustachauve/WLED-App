@@ -19,6 +19,7 @@ import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneSca
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -30,6 +31,7 @@ import ca.cgagnier.wlednativeandroid.model.AP_MODE_MAC_ADDRESS
 import ca.cgagnier.wlednativeandroid.service.websocket.DeviceWithState
 import ca.cgagnier.wlednativeandroid.service.websocket.getApModeDeviceWithState
 import ca.cgagnier.wlednativeandroid.ui.NavigationEvent
+import ca.cgagnier.wlednativeandroid.ui.components.LocalActiveSoundSyncTargets
 import ca.cgagnier.wlednativeandroid.ui.homeScreen.detail.DeviceDetail
 import ca.cgagnier.wlednativeandroid.ui.homeScreen.deviceAdd.DeviceAdd
 import ca.cgagnier.wlednativeandroid.ui.homeScreen.deviceEdit.DeviceEdit
@@ -79,98 +81,119 @@ fun DeviceListDetail(
     val selectedDeviceMacAddress = navigator.currentDestination?.contentKey as? String
     val selectedDevice = rememberSelectedDevice(devices, selectedDeviceMacAddress)
 
-    val showHiddenDevices by viewModel.showHiddenDevices.collectAsStateWithLifecycle()
+    val showSoundSync by deviceWebsocketListViewModel.soundSyncBetaEnabled.collectAsStateWithLifecycle()
+    val activeSoundSyncTargets by deviceWebsocketListViewModel.activeSoundSyncTargets.collectAsStateWithLifecycle()
     val isWLEDCaptivePortal by viewModel.isWLEDCaptivePortal.collectAsStateWithLifecycle()
     val isAddDeviceDialogVisible by viewModel.isAddDeviceDialogVisible.collectAsStateWithLifecycle()
 
-    val navigateToDetail: (DeviceWithState) -> Unit = { device ->
-        coroutineScope.launch {
-            navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, device.device.macAddress)
+    val navigateToDetail: (DeviceWithState) -> Unit = remember(navigator, coroutineScope) {
+        { device ->
+            coroutineScope.launch {
+                navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, device.device.macAddress)
+            }
         }
     }
-    val navigateToEdit: (DeviceWithState) -> Unit = { device ->
-        coroutineScope.launch {
-            navigator.navigateTo(ListDetailPaneScaffoldRole.Extra, device.device.macAddress)
+    val navigateToEdit: (DeviceWithState) -> Unit = remember(navigator, coroutineScope) {
+        { device ->
+            coroutineScope.launch {
+                navigator.navigateTo(ListDetailPaneScaffoldRole.Extra, device.device.macAddress)
+            }
         }
+    }
+    val listActions = remember(
+        navigator,
+        coroutineScope,
+        viewModel,
+        actions.openSoundSync,
+        localNetworkPermission.requestLocalNetworkAccess,
+        drawerState,
+    ) {
+        DeviceListActions(
+            onItemClick = navigateToDetail,
+            onAddDevice = { viewModel.showAddDeviceDialog() },
+            onOpenSoundSync = actions.openSoundSync,
+            onShowHiddenDevices = { viewModel.toggleShowHiddenDevices() },
+            onRequestLocalNetworkAccess = localNetworkPermission.requestLocalNetworkAccess,
+            onRefresh = { viewModel.startDiscoveryServiceTimed() },
+            onItemEdit = {
+                navigateToDetail(it)
+                navigateToEdit(it)
+            },
+            onOpenDrawer = { coroutineScope.launch { drawerState.open() } },
+        )
     }
 
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        gesturesEnabled = drawerState.isOpen,
-        drawerContent = {
-            ModalDrawerSheet {
-                DrawerSheetContent(
-                    coroutineScope = coroutineScope,
-                    drawerState = drawerState,
-                    showHiddenDevices = showHiddenDevices,
-                    viewModel = viewModel,
-                    actions = actions,
-                )
-            }
-        },
-    ) {
-        Scaffold { innerPadding ->
-            NavigableListDetailPaneScaffold(
-                modifier = modifier
-                    .padding(innerPadding)
-                    .consumeWindowInsets(innerPadding)
-                    .imePadding(),
-                navigator = navigator,
-                defaultBackBehavior = BackNavigationBehavior.PopUntilScaffoldValueChange,
-                listPane = {
-                    AnimatedPane {
-                        DeviceList(
-                            selectedDevice = selectedDevice,
-                            isWLEDCaptivePortal = isWLEDCaptivePortal,
-                            isLocalNetworkDenied = localNetworkPermission.isDenied,
-                            actions = DeviceListActions(
-                                onItemClick = navigateToDetail,
-                                onAddDevice = { viewModel.showAddDeviceDialog() },
-                                onShowHiddenDevices = { viewModel.toggleShowHiddenDevices() },
-                                onRequestLocalNetworkAccess = localNetworkPermission.requestLocalNetworkAccess,
-                                onRefresh = { viewModel.startDiscoveryServiceTimed() },
-                                onItemEdit = {
-                                    navigateToDetail(it)
-                                    navigateToEdit(it)
-                                },
-                                onOpenDrawer = { coroutineScope.launch { drawerState.open() } },
-                            ),
-                        )
-                    }
-                },
-                detailPane = {
-                    AnimatedPane {
-                        selectedDevice?.let { device ->
-                            DeviceDetail(
-                                device = device,
-                                onItemEdit = { navigateToEdit(device) },
-                                canNavigateBack = navigator.canNavigateBack(),
-                                navigateUp = { coroutineScope.launch { navigator.navigateBack() } },
-                            )
-                        } ?: SelectDeviceView()
-                    }
-                },
-                extraPane = {
-                    AnimatedPane {
-                        selectedDevice?.let { device ->
-                            DeviceEdit(
-                                device = device,
-                                canNavigateBack = navigator.canNavigateBack(),
-                                navigateUp = { coroutineScope.launch { navigator.navigateBack() } },
+    CompositionLocalProvider(LocalActiveSoundSyncTargets provides activeSoundSyncTargets) {
+        ModalNavigationDrawer(
+            drawerState = drawerState,
+            gesturesEnabled = drawerState.isOpen,
+            drawerContent = {
+                ModalDrawerSheet {
+                    DrawerSheetContent(
+                        coroutineScope = coroutineScope,
+                        drawerState = drawerState,
+                        showSoundSync = showSoundSync,
+                        viewModel = viewModel,
+                        actions = actions,
+                    )
+                }
+            },
+        ) {
+            Scaffold { innerPadding ->
+                NavigableListDetailPaneScaffold(
+                    modifier = modifier
+                        .padding(innerPadding)
+                        .consumeWindowInsets(innerPadding)
+                        .imePadding(),
+                    navigator = navigator,
+                    defaultBackBehavior = BackNavigationBehavior.PopUntilScaffoldValueChange,
+                    listPane = {
+                        AnimatedPane {
+                            DeviceList(
+                                selectedDevice = selectedDevice,
+                                isWLEDCaptivePortal = isWLEDCaptivePortal,
+                                isLocalNetworkDenied = localNetworkPermission.isDenied,
+                                actions = listActions,
                             )
                         }
-                    }
-                },
-            )
+                    },
+                    detailPane = {
+                        AnimatedPane {
+                            selectedDevice?.let { device ->
+                                DeviceDetail(
+                                    device = device,
+                                    onItemEdit = { navigateToEdit(device) },
+                                    canNavigateBack = navigator.canNavigateBack(),
+                                    navigateUp = { coroutineScope.launch { navigator.navigateBack() } },
+                                )
+                            } ?: SelectDeviceView()
+                        }
+                    },
+                    extraPane = {
+                        AnimatedPane {
+                            selectedDevice?.let { device ->
+                                DeviceEdit(
+                                    device = device,
+                                    canNavigateBack = navigator.canNavigateBack(),
+                                    navigateUp = { coroutineScope.launch { navigator.navigateBack() } },
+                                    onBrowseVersions = {
+                                        actions.openFirmwareBrowser(device.device.macAddress)
+                                    },
+                                )
+                            }
+                        }
+                    },
+                )
+            }
+
+            BackHandler(enabled = drawerState.isOpen) {
+                coroutineScope.launch { drawerState.close() }
+            }
         }
 
-        BackHandler(enabled = drawerState.isOpen) {
-            coroutineScope.launch { drawerState.close() }
+        if (isAddDeviceDialogVisible) {
+            DeviceAdd(onDismissRequest = { viewModel.hideAddDeviceDialog() })
         }
-    }
-
-    if (isAddDeviceDialogVisible) {
-        DeviceAdd(onDismissRequest = { viewModel.hideAddDeviceDialog() })
     }
 }
 
@@ -191,37 +214,52 @@ private fun rememberSelectedDevice(
 private fun DrawerSheetContent(
     coroutineScope: CoroutineScope,
     drawerState: DrawerState,
-    showHiddenDevices: Boolean,
+    showSoundSync: Boolean,
     viewModel: DeviceListDetailViewModel,
     actions: DeviceListDetailActions,
 ) {
+    val showHiddenDevices by viewModel.showHiddenDevices.collectAsStateWithLifecycle()
     DrawerContent(
         showHiddenDevices = showHiddenDevices,
-        addDevice = {
-            coroutineScope.launch {
-                viewModel.showAddDeviceDialog()
-                drawerState.close()
-            }
-        },
-        toggleShowHiddenDevices = {
-            coroutineScope.launch {
-                viewModel.toggleShowHiddenDevices()
-                drawerState.close()
-            }
-        },
-        openSettings = {
-            coroutineScope.launch {
-                actions.openSettings()
-                drawerState.close()
-            }
-        },
-        openChangelogs = {
-            coroutineScope.launch {
-                actions.openChangelogs()
-                drawerState.close()
-            }
-        },
+        showSoundSync = showSoundSync,
+        actions = DrawerActions(
+            addDevice = {
+                coroutineScope.launch {
+                    viewModel.showAddDeviceDialog()
+                    drawerState.close()
+                }
+            },
+            toggleShowHiddenDevices = {
+                coroutineScope.launch {
+                    viewModel.toggleShowHiddenDevices()
+                    drawerState.close()
+                }
+            },
+            openSettings = {
+                coroutineScope.launch {
+                    actions.openSettings()
+                    drawerState.close()
+                }
+            },
+            openSoundSync = {
+                coroutineScope.launch {
+                    actions.openSoundSync()
+                    drawerState.close()
+                }
+            },
+            openChangelogs = {
+                coroutineScope.launch {
+                    actions.openChangelogs()
+                    drawerState.close()
+                }
+            },
+        ),
     )
 }
 
-data class DeviceListDetailActions(val openSettings: () -> Unit, val openChangelogs: () -> Unit = {})
+data class DeviceListDetailActions(
+    val openSettings: () -> Unit,
+    val openSoundSync: () -> Unit = {},
+    val openChangelogs: () -> Unit = {},
+    val openFirmwareBrowser: (String) -> Unit = {},
+)

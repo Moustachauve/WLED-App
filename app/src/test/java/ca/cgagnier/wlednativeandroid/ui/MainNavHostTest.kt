@@ -64,4 +64,33 @@ class MainNavHostTest {
         assertEquals("DeviceListDetailKey", detailKey.toString())
         assertEquals("SettingsKey", settingsKey.toString())
     }
+
+    @Test
+    fun `navigateToSoundSync places SoundSyncKey at top without duplicating`() {
+        listOf(
+            listOf<NavKey>(DeviceListDetailKey),
+            listOf<NavKey>(DeviceListDetailKey, SoundSyncKey),
+        ).forEach { initialKeys ->
+            val backStack = NavBackStack(*initialKeys.toTypedArray())
+
+            backStack.navigateToSoundSync()
+
+            assertEquals(listOf(DeviceListDetailKey, SoundSyncKey), backStack.toList())
+        }
+    }
+
+    @Test
+    fun `navigateToFirmwareBrowser places FirmwareBrowserKey at top without duplicating`() {
+        val targetKey = FirmwareBrowserKey("AA:BB:CC:DD:EE:01")
+        listOf(
+            listOf<NavKey>(DeviceListDetailKey),
+            listOf<NavKey>(DeviceListDetailKey, targetKey),
+        ).forEach { initialKeys ->
+            val backStack = NavBackStack(*initialKeys.toTypedArray())
+
+            backStack.navigateToFirmwareBrowser("AA:BB:CC:DD:EE:01")
+
+            assertEquals(listOf(DeviceListDetailKey, targetKey), backStack.toList())
+        }
+    }
 }

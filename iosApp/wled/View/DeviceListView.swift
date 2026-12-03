@@ -8,6 +8,9 @@ struct DeviceListView: View {
     // MARK: - Properties
     @State private var viewModel: DeviceWebsocketListViewModel
     @State private var changelogViewModel: ChangelogViewModel
+    @State private var soundSyncViewModel: SoundSyncViewModel?
+    private let database: AppDatabase
+    private let isBetaBuild: Bool
 
     @Environment(\.horizontalSizeClass) var horizontalSizeClass
     @Environment(\.scenePhase) private var scenePhase
@@ -15,6 +18,7 @@ struct DeviceListView: View {
 
     @State private var addDeviceButtonActive: Bool = false
     @State private var showSettingsSheet: Bool = false
+    @State private var showSoundSyncSheet: Bool = false
     @State private var pendingShowChangelog: Bool = false
     @State private var devicePendingDeletion: DeviceWithState?
     @State private var pendingDeepLinkMac: String?
@@ -31,11 +35,17 @@ struct DeviceListView: View {
     init(
         viewModel: DeviceWebsocketListViewModel,
         changelogViewModel: ChangelogViewModel = ChangelogViewModel(),
-        navigation: DeviceListNavigation = DeviceListNavigation()
+        soundSyncViewModel: SoundSyncViewModel? = nil,
+        database: AppDatabase = .shared,
+        navigation: DeviceListNavigation = DeviceListNavigation(),
+        isBetaBuild: Bool = Bundle.isBetaVersion(Bundle.main.appVersionName)
     ) {
         _viewModel = State(wrappedValue: viewModel)
         _changelogViewModel = State(wrappedValue: changelogViewModel)
+        _soundSyncViewModel = State(wrappedValue: soundSyncViewModel)
+        self.database = database
         _navigation = State(wrappedValue: navigation)
+        self.isBetaBuild = isBetaBuild
     }
 
     // Allow injecting a specific database (defaulting to shared for the actual app)
@@ -48,7 +58,11 @@ struct DeviceListView: View {
             database: database
         )
         let changelogViewModel = ChangelogViewModel(database: database)
-        self.init(viewModel: viewModel, changelogViewModel: changelogViewModel)
+        self.init(
+            viewModel: viewModel,
+            changelogViewModel: changelogViewModel,
+            database: database
+        )
     }
 
     // MARK: - Body
@@ -59,6 +73,7 @@ struct DeviceListView: View {
                 .toolbar { toolbar }
                 .sheet(isPresented: $addDeviceButtonActive) {
                     DeviceAddView()
+                        .tint(viewModel.activeHolidayTheme?.accentColor)
                 }
                 .sheet(
                     isPresented: $showSettingsSheet,
@@ -74,13 +89,23 @@ struct DeviceListView: View {
                             showOfflineDevicesLast: $viewModel.showOfflineDevicesLast,
                             theme: $viewModel.theme,
                             autoDiscovery: $viewModel.autoDiscovery,
+                            holidayThemesEnabled: $viewModel.holidayThemesEnabled,
+                            holidayThemeOverride: $viewModel.holidayThemeOverride,
+                            soundSyncBetaEnabled: $viewModel.soundSyncBetaEnabled,
                             onShowChangelog: {
                                 pendingShowChangelog = true
                                 showSettingsSheet = false
                             }
                         )
+                        .tint(viewModel.activeHolidayTheme?.accentColor)
                     }
                 )
+                .sheet(isPresented: $showSoundSyncSheet) {
+                    if let soundSyncViewModel {
+                        SoundSyncView(viewModel: soundSyncViewModel)
+                            .tint(viewModel.activeHolidayTheme?.accentColor)
+                    }
+                }
                 .sheet(
                     isPresented: Binding(
                         get: { !changelogViewModel.changelogs.isEmpty },
@@ -119,13 +144,30 @@ struct DeviceListView: View {
                 .transition(.opacity.combined(with: .scale(scale: 0.95)))
             }
         }
+        .environment(\.activeHolidayTheme, viewModel.activeHolidayTheme)
+        .environment(\.activeSoundSyncTargets, soundSyncViewModel?.activeSoundSyncTargets ?? .inactive)
+        .tint(viewModel.activeHolidayTheme?.accentColor)
         .onChange(of: viewModel.theme, initial: true) { _, newTheme in
             newTheme.applyToWindows()
+        }
+        .onChange(of: viewModel.soundSyncBetaEnabled) { _, isEnabled in
+            if !isEnabled {
+                Task {
+                    if let soundSyncViewModel {
+                        await soundSyncViewModel.stop()
+                    } else {
+                        await SoundSyncManager.shared.stop()
+                    }
+                }
+            }
         }
         .task {
             async let observeTask: Void = viewModel.observe()
             async let changelogTask: Void = changelogViewModel.checkChangelog()
             _ = await (observeTask, changelogTask)
+        }
+        .task(id: soundSyncViewModel != nil) {
+            await soundSyncViewModel?.observe()
         }
         .onAppear(perform: appearAction)
         .onOpenURL { url in
@@ -202,6 +244,7 @@ struct DeviceListView: View {
                 }
             }
             .listStyle(.plain)
+            .holidayFormSurface(grouped: false)
             .refreshable(action: refreshList)
             .animation(.default, value: viewModel.localNetworkDenied)
 
@@ -271,11 +314,18 @@ struct DeviceListView: View {
     private var detailView: some View {
         if let device = navigation.selection {
             NavigationStack(path: navigation.detailPathBinding) {
-                DeviceView(device: device)
+                DeviceView(device: device, database: database)
             }
         } else {
-            Text("Select A Device")
-                .font(.title2)
+            ContentUnavailableView {
+                VStack(spacing: 12) {
+                    placeholderAkemi
+                    if !viewModel.visibleDevices.isEmpty {
+                        Text("Select A Device")
+                    }
+                }
+            }
+            .holidayFormSurface(grouped: false)
         }
     }
 }
@@ -283,6 +333,14 @@ struct DeviceListView: View {
 // MARK: - Toolbar & Actions
 
 private extension DeviceListView {
+    var placeholderAkemi: some View {
+        Image(.akemi042CheerfulRgb)
+            .resizable()
+            .scaledToFit()
+            .frame(width: 120)
+            .accessibilityHidden(true)
+    }
+
     @ToolbarContentBuilder
     var toolbar: some ToolbarContent {
         ToolbarItem(placement: .principal) {
@@ -291,6 +349,12 @@ private extension DeviceListView {
                 .scaledToFit()
                 .padding(3)
                 .frame(height: 50)
+                .overlay(alignment: .bottomTrailing) {
+                    if isBetaBuild {
+                        BetaBadgeView(style: .logoOverlay)
+                            .offset(x: 4, y: -2)
+                    }
+                }
         }
         ToolbarItemGroup(placement: .primaryAction) {
             // 1. Add Button (Direct Access)
@@ -300,7 +364,17 @@ private extension DeviceListView {
                 Label("Add Device", systemImage: "plus")
             }
 
-            // 2. Settings Button
+            // 2. Sound Sync Button
+            if viewModel.soundSyncBetaEnabled {
+                Button {
+                    ensureSoundSyncViewModel()
+                    showSoundSyncSheet.toggle()
+                } label: {
+                    SoundSyncToolbarIcon(viewModel: soundSyncViewModel)
+                }
+            }
+
+            // 3. Settings Button
             Button {
                 showSettingsSheet.toggle()
             } label: {
@@ -319,7 +393,24 @@ private extension DeviceListView {
         viewModel.onResume()
     }
 
+    func ensureSoundSyncViewModel() {
+        if soundSyncViewModel == nil {
+            soundSyncViewModel = SoundSyncViewModel(
+                userPreferencesRepository: database.userPreferencesRepository,
+                deviceConnectionManager: database.deviceConnectionManager,
+                deviceConfigService: database.soundSyncDeviceConfigService
+            )
+        }
+    }
+
     func handleOpenURL(_ url: URL) {
+        if SoundSyncActivityAttributes.isSoundSyncDeepLink(url) {
+            ensureSoundSyncViewModel()
+            addDeviceButtonActive = false
+            showSettingsSheet = false
+            showSoundSyncSheet = true
+            return
+        }
         guard let macAddress = WledWidgetData.parseDeepLinkMacAddress(url) else { return }
         let devices = viewModel.allDevicesWithState
         pendingDeepLinkMac = (selectDevice(withMacAddress: macAddress, from: devices) || !devices.isEmpty)
@@ -408,13 +499,12 @@ struct ConfirmDeleteDeviceDialog: View {
                 .onTapGesture(perform: onCancel)
                 .accessibilityHidden(true)
 
-            Card {
+            dialogContainer {
                 Text("Delete Device?")
                     .font(.title3.bold())
 
-                Card(style: .device(color: device.currentColor)) {
-                    DeviceInfoTwoRows(device: device)
-                }
+                DeviceInfoCard(device: device)
+                    .winterHolidayCardTopPadding()
 
                 HStack {
                     Spacer()
@@ -427,11 +517,31 @@ struct ConfirmDeleteDeviceDialog: View {
                 }
             }
             .frame(maxWidth: 360)
-            .shadow(radius: 20)
             .padding(.horizontal, 24)
             .accessibilityElement(children: .contain)
             .accessibilityAddTraits(.isModal)
             .accessibilityAction(.escape, onCancel)
+        }
+    }
+
+    @ViewBuilder
+    private func dialogContainer<Content: View>(@ViewBuilder content: @escaping () -> Content) -> some View {
+        if #available(iOS 26.0, *) {
+            VStack(alignment: .leading, spacing: 8) {
+                content()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding()
+            .glassEffect(.regular, in: .rect(cornerRadius: 24))
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                content()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding()
+            .background(Color(UIColor.secondarySystemBackground))
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .shadow(radius: 20)
         }
     }
 }

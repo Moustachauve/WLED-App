@@ -13,10 +13,18 @@ struct Settings: View {
     @Binding var showOfflineDevicesLast: Bool
     @Binding var theme: ThemeSettings
     @Binding var autoDiscovery: Bool
+    @Binding var holidayThemesEnabled: Bool
+    @Binding var holidayThemeOverride: HolidayTheme?
+    @Binding var soundSyncBetaEnabled: Bool
     var onShowChangelog: (() -> Void)?
     /// Injectable so snapshot tests don't change with every release.
-    var appVersion: String = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
-    var buildNumber: String = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1.0"
+    var appVersion: String = Bundle.main.appVersionName
+    var buildNumber: String = Bundle.main.appBuildNumber
+    #if DEBUG
+    var isDebugBuild: Bool = true
+    #else
+    var isDebugBuild: Bool = false
+    #endif
 
     // Environment to dismiss the sheet
     @Environment(\.dismiss) private var dismiss
@@ -54,6 +62,35 @@ struct Settings: View {
                 }
 
                 Section {
+                    Toggle(isOn: $holidayThemesEnabled) {
+                        Label("Enable Holiday Themes", systemImage: "party.popper")
+                    }
+
+                    if holidayThemesEnabled {
+                        Picker("Holiday Theme Override", selection: $holidayThemeOverride) {
+                            Text("Automatic").tag(HolidayTheme?.none)
+                            ForEach(HolidayTheme.allCases) { option in
+                                Text(option.localizedName).tag(Optional(option))
+                            }
+                        }
+                    }
+                } header: {
+                    Text("Holiday Themes")
+                } footer: {
+                    Text("Show seasonal animations and festive accents during holidays.")
+                }
+
+                Section {
+                    Toggle(isOn: $soundSyncBetaEnabled) {
+                        Label("Sound Sync (Beta)", systemImage: "waveform")
+                    }
+                } header: {
+                    Text("Beta Features")
+                } footer: {
+                    Text("Activate the sound sync beta to try this feature early.")
+                }
+
+                Section {
                     if let onShowChangelog {
                         Button {
                             onShowChangelog()
@@ -72,12 +109,20 @@ struct Settings: View {
                 } footer: {
                     VStack(alignment: .center) {
                         Text("Made by Moustachauve")
-                        Text("Version \(appVersion) (\(buildNumber))")
+                        HStack(spacing: 6) {
+                            let versionText = String(localized: "Version \(appVersion) (\(buildNumber))")
+                            Text(isDebugBuild ? "\(versionText) - debug" : versionText)
+                            if Bundle.isBetaVersion(appVersion) {
+                                BetaBadgeView(style: .inline)
+                            }
+                        }
                     }
                     .frame(maxWidth: .infinity)
                 }
 
             }
+            .animation(.default, value: holidayThemesEnabled)
+            .holidayFormSurface()
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -97,6 +142,9 @@ struct Settings: View {
         showHiddenDevices: .constant(true),
         showOfflineDevicesLast: .constant(true),
         theme: .constant(.auto),
-        autoDiscovery: .constant(true)
+        autoDiscovery: .constant(true),
+        holidayThemesEnabled: .constant(true),
+        holidayThemeOverride: .constant(nil),
+        soundSyncBetaEnabled: .constant(false)
     )
 }

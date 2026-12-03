@@ -10,7 +10,7 @@ struct LocalNetworkWarningView: View {
     @ScaledMetric private var iconSize: CGFloat = 45
 
     var body: some View {
-        Card(style: .warning) {
+        Card(style: .warning, winterSeed: 901) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .resizable()
                 .scaledToFit()
@@ -49,12 +49,9 @@ struct LocalNetworkWarningView: View {
             .controlSize(.large)
             .tint(.red)
         }
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .stroke(.red.opacity(0.5), lineWidth: 1.5)
-        )
         .padding(.horizontal, 8)
-        .padding(.vertical, 4)
+        .padding(.bottom, 4)
+        .winterHolidayCardTopPadding(4)
     }
 }
 

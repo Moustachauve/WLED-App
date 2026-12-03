@@ -3,8 +3,13 @@ package ca.cgagnier.wlednativeandroid.ui.homeScreen.list
 import ca.cgagnier.wlednativeandroid.model.Device
 import ca.cgagnier.wlednativeandroid.repository.UserPreferencesRepository
 import ca.cgagnier.wlednativeandroid.service.DeviceConnectionManager
+import ca.cgagnier.wlednativeandroid.service.soundsync.SoundSyncManager
+import ca.cgagnier.wlednativeandroid.service.soundsync.SoundSyncSendMode
+import ca.cgagnier.wlednativeandroid.service.soundsync.SoundSyncState
+import ca.cgagnier.wlednativeandroid.service.soundsync.UdpSoundSyncPacket
 import ca.cgagnier.wlednativeandroid.service.websocket.DeviceWithState
 import ca.cgagnier.wlednativeandroid.service.websocket.WebsocketStatus
+import ca.cgagnier.wlednativeandroid.ui.components.ActiveSoundSyncTargets
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -13,8 +18,11 @@ import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -31,9 +39,15 @@ class DeviceWebsocketListViewModelTest {
     private val testDispatcher = StandardTestDispatcher()
     private val userPreferencesRepository: UserPreferencesRepository = mockk(relaxed = true)
     private val deviceConnectionManager: DeviceConnectionManager = mockk(relaxed = true)
+    private val soundSyncManager: SoundSyncManager = mockk(relaxed = true)
 
     private val allDevicesWithStateFlow = MutableStateFlow<List<DeviceWithState>>(emptyList())
     private val isPausedFlow = MutableStateFlow(false)
+    private val showHiddenDevicesFlow = MutableStateFlow(false)
+    private val soundSyncBetaEnabledFlow = MutableStateFlow(false)
+    private val soundSyncTargetMacsFlow = MutableStateFlow<Set<String>>(emptySet())
+    private val soundSyncStateFlow = MutableStateFlow(SoundSyncState())
+    private val soundSyncPacketFlow = MutableStateFlow(UdpSoundSyncPacket())
 
     private val sampleDevice = Device(
         macAddress = "AA:BB:CC:DD:EE:01",
@@ -49,9 +63,13 @@ class DeviceWebsocketListViewModelTest {
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
         every { userPreferencesRepository.showOfflineDevicesLast } returns flowOf(true)
-        every { userPreferencesRepository.showHiddenDevices } returns flowOf(false)
+        every { userPreferencesRepository.showHiddenDevices } returns showHiddenDevicesFlow
+        every { userPreferencesRepository.soundSyncBetaEnabled } returns soundSyncBetaEnabledFlow
+        every { userPreferencesRepository.soundSyncTargetMacs } returns soundSyncTargetMacsFlow
         every { deviceConnectionManager.allDevicesWithState } returns allDevicesWithStateFlow
         every { deviceConnectionManager.isPaused } returns isPausedFlow
+        every { soundSyncManager.state } returns soundSyncStateFlow
+        every { soundSyncManager.latestPacket } returns soundSyncPacketFlow
     }
 
     @AfterEach
@@ -62,6 +80,7 @@ class DeviceWebsocketListViewModelTest {
     private fun createViewModel(): DeviceWebsocketListViewModel = DeviceWebsocketListViewModel(
         userPreferencesRepository = userPreferencesRepository,
         deviceConnectionManager = deviceConnectionManager,
+        soundSyncManager = soundSyncManager,
     )
 
     @Test
@@ -120,5 +139,62 @@ class DeviceWebsocketListViewModelTest {
         advanceUntilIdle()
 
         coVerify { deviceConnectionManager.deleteDevice(sampleDevice) }
+    }
+
+    @Test
+    fun `soundSyncBetaEnabled reflects preferences repository flow`() = runTest(testDispatcher) {
+        val viewModel = createViewModel()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.soundSyncBetaEnabled.collect()
+        }
+
+        soundSyncBetaEnabledFlow.value = true
+        advanceUntilIdle()
+
+        assertTrue(viewModel.soundSyncBetaEnabled.value)
+    }
+
+    @Test
+    fun `isSoundSyncRunning reflects sound sync manager state`() = runTest(testDispatcher) {
+        val viewModel = createViewModel()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.isSoundSyncRunning.collect()
+        }
+
+        soundSyncStateFlow.value = SoundSyncState(isRunning = true)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.isSoundSyncRunning.value)
+    }
+
+    @Test
+    fun `soundSyncPacket reflects sound sync manager latestPacket`() = runTest(testDispatcher) {
+        val viewModel = createViewModel()
+        val packet = UdpSoundSyncPacket(sampleSmth = 120f, samplePeak = true)
+
+        soundSyncPacketFlow.value = packet
+
+        assertEquals(packet, viewModel.soundSyncPacket.value)
+    }
+
+    @Test
+    fun `activeSoundSyncTargets reflects unicast targets when running`() = runTest(testDispatcher) {
+        val viewModel = createViewModel()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.activeSoundSyncTargets.collect()
+        }
+
+        showHiddenDevicesFlow.value = true
+        soundSyncTargetMacsFlow.value = setOf(sampleDevice.macAddress)
+        soundSyncStateFlow.value = SoundSyncState(isRunning = true, sendMode = SoundSyncSendMode.UNICAST)
+        advanceUntilIdle()
+
+        assertEquals(
+            ActiveSoundSyncTargets.Selected(
+                macAddresses = setOf(sampleDevice.macAddress),
+                includeHidden = true,
+            ),
+            viewModel.activeSoundSyncTargets.value,
+        )
     }
 }

@@ -11,6 +11,16 @@
   "lastUpdateCheckDate": 0,
   "dateLastWritten": 0,
   "showHiddenDevices": false,
-  "lastChangelogVersionSeen": ""
+  "lastChangelogVersionSeen": "",
+  "soundSyncGain": 1.0,
+  "soundSyncAgcEnabled": false,
+  "soundSyncAgcMode": "NORMAL",
+  "soundSyncSquelch": 10,
+  "soundSyncPort": 11988,
+  "soundSyncSendMode": "UNICAST",
+  "soundSyncTargetMacs": [],
+  "soundSyncBetaEnabled": false,
+  "holidayThemesEnabled": true,
+  "holidayThemeOverride": null
 }
 ╔═ [end of file] ═╗

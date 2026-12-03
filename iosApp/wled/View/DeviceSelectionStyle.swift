@@ -16,14 +16,6 @@ struct DeviceSelectionStyle: ViewModifier {
         // Apply Tint/Accent for sliders/toggles with contrast ensured
             .tint(contrastingColor)
             .accentColor(contrastingColor)
-        // Border
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(
-                        isSelected ? color : .clear,
-                        lineWidth: isSelected ? Style.selectedBorderWidth : Style.unselectedBorderWidth
-                    )
-            )
         // Glow effect
             .shadow(color: glowColor, radius: Style.glowRadius, x: 0, y: 0)
     }
@@ -40,7 +32,6 @@ struct DeviceSelectionStyle: ViewModifier {
         static let selectedOpacity: Double = 1.0
         static let unselectedOpacity: Double = 0.6
         static let selectedBorderWidth: CGFloat = 2.0
-        static let unselectedBorderWidth: CGFloat = 0.0
         static let glowRadius: CGFloat = 5.0
         static let darkGlowOpacity: Double = 0.6
         static let lightGlowOpacity: Double = 0.4

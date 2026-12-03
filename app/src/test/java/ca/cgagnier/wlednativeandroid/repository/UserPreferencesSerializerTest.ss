@@ -11,7 +11,17 @@
   "lastUpdateCheckDate": 0,
   "dateLastWritten": 0,
   "showHiddenDevices": false,
-  "lastChangelogVersionSeen": ""
+  "lastChangelogVersionSeen": "",
+  "soundSyncGain": 1.0,
+  "soundSyncAgcEnabled": false,
+  "soundSyncAgcMode": "NORMAL",
+  "soundSyncSquelch": 10,
+  "soundSyncPort": 11988,
+  "soundSyncSendMode": "UNICAST",
+  "soundSyncTargetMacs": [],
+  "soundSyncBetaEnabled": false,
+  "holidayThemesEnabled": true,
+  "holidayThemeOverride": null
 }
 ╔═ readFrom_partialJson_usesDefaultValuesForMissingFields ═╗
 {
@@ -26,7 +36,17 @@
   "lastUpdateCheckDate": 0,
   "dateLastWritten": 0,
   "showHiddenDevices": false,
-  "lastChangelogVersionSeen": ""
+  "lastChangelogVersionSeen": "",
+  "soundSyncGain": 1.0,
+  "soundSyncAgcEnabled": false,
+  "soundSyncAgcMode": "NORMAL",
+  "soundSyncSquelch": 10,
+  "soundSyncPort": 11988,
+  "soundSyncSendMode": "UNICAST",
+  "soundSyncTargetMacs": [],
+  "soundSyncBetaEnabled": false,
+  "holidayThemesEnabled": true,
+  "holidayThemeOverride": null
 }
 ╔═ readFrom_unknownKeys_ignoresThemGracefully ═╗
 {
@@ -41,7 +61,17 @@
   "lastUpdateCheckDate": 0,
   "dateLastWritten": 0,
   "showHiddenDevices": false,
-  "lastChangelogVersionSeen": ""
+  "lastChangelogVersionSeen": "",
+  "soundSyncGain": 1.0,
+  "soundSyncAgcEnabled": false,
+  "soundSyncAgcMode": "NORMAL",
+  "soundSyncSquelch": 10,
+  "soundSyncPort": 11988,
+  "soundSyncSendMode": "UNICAST",
+  "soundSyncTargetMacs": [],
+  "soundSyncBetaEnabled": false,
+  "holidayThemesEnabled": true,
+  "holidayThemeOverride": null
 }
 ╔═ roundTrip_serializesAndDeserializesCorrectly ═╗
 {
@@ -56,6 +86,16 @@
   "lastUpdateCheckDate": 1710000000,
   "dateLastWritten": 1710000010,
   "showHiddenDevices": true,
-  "lastChangelogVersionSeen": "1.5.0"
+  "lastChangelogVersionSeen": "1.5.0",
+  "soundSyncGain": 1.0,
+  "soundSyncAgcEnabled": false,
+  "soundSyncAgcMode": "NORMAL",
+  "soundSyncSquelch": 10,
+  "soundSyncPort": 11988,
+  "soundSyncSendMode": "UNICAST",
+  "soundSyncTargetMacs": [],
+  "soundSyncBetaEnabled": false,
+  "holidayThemesEnabled": false,
+  "holidayThemeOverride": "WinterHolidays"
 }
 ╔═ [end of file] ═╗

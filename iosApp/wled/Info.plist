@@ -26,6 +26,14 @@
 	<array>
 		<string>_wled._tcp</string>
 	</array>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Microphone access is required for Sound Sync to react to audio.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
@@ -51,6 +59,8 @@
 	<true/>
 	<key>UILaunchScreens</key>
 	<dict/>
+	<key>WLEDVersionName</key>
+	<string>$(APP_VERSION_NAME)</string>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 </dict>

@@ -21,14 +21,17 @@ import ca.cgagnier.wlednativeandroid.service.NetworkConnectivityManager
 import ca.cgagnier.wlednativeandroid.service.WidgetStateSync
 import ca.cgagnier.wlednativeandroid.service.api.DeviceApiFactory
 import ca.cgagnier.wlednativeandroid.service.api.createHttpClient
+import ca.cgagnier.wlednativeandroid.service.soundsync.SoundSyncManager
 import ca.cgagnier.wlednativeandroid.ui.ChangelogViewModel
 import ca.cgagnier.wlednativeandroid.ui.MainViewModel
 import ca.cgagnier.wlednativeandroid.ui.homeScreen.DeviceListDetailViewModel
 import ca.cgagnier.wlednativeandroid.ui.homeScreen.deviceAdd.DeviceAddViewModel
 import ca.cgagnier.wlednativeandroid.ui.homeScreen.deviceEdit.DeviceEditViewModel
+import ca.cgagnier.wlednativeandroid.ui.homeScreen.firmwareBrowser.FirmwareBrowserViewModel
 import ca.cgagnier.wlednativeandroid.ui.homeScreen.list.DeviceWebsocketListViewModel
 import ca.cgagnier.wlednativeandroid.ui.homeScreen.update.UpdateInstallingViewModel
 import ca.cgagnier.wlednativeandroid.ui.settingsScreen.SettingsViewModel
+import ca.cgagnier.wlednativeandroid.ui.soundsync.SoundSyncViewModel
 import ca.cgagnier.wlednativeandroid.ui.theme.ThemeViewModel
 import ca.cgagnier.wlednativeandroid.widget.WledWidgetManager
 import io.ktor.client.HttpClient
@@ -41,6 +44,7 @@ import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
+import org.koin.dsl.onClose
 import java.util.concurrent.TimeUnit
 
 private const val CACHE_SIZE_BYTES = 20 * 1024 * 1024L // 20MB
@@ -129,16 +133,37 @@ val appModule: Module = module {
         )
     }
 
+    single {
+        SoundSyncManager(
+            context = androidContext(),
+            deviceConnectionManager = get(),
+            preferencesRepository = get(),
+            deviceConfigService = get(),
+            coroutineScope = get(),
+            ioDispatcher = get(IO_DISPATCHER),
+        )
+    } onClose {
+        it?.destroy()
+    }
+
     viewModelOf(::MainViewModel)
-    viewModelOf(::SettingsViewModel)
+    viewModel {
+        SettingsViewModel(
+            preferencesRepository = get(),
+            soundSyncManager = get(),
+            ioDispatcher = get(IO_DISPATCHER),
+        )
+    }
     viewModelOf(::ChangelogViewModel)
-    viewModelOf(::ThemeViewModel)
+    viewModel {
+        ThemeViewModel(preferencesRepository = get())
+    }
     viewModel {
         UpdateInstallingViewModel(
-            deviceRepository = get(),
             repositoryDao = get(),
             deviceApiFactory = get(),
             githubApi = get(),
+            deviceConnectionManager = get(),
             ioDispatcher = get(IO_DISPATCHER),
         )
     }
@@ -153,6 +178,23 @@ val appModule: Module = module {
             widgetManager = get(),
             applicationContext = androidContext(),
             ioDispatcher = get(IO_DISPATCHER),
+        )
+    }
+    viewModel { (macAddress: String) ->
+        FirmwareBrowserViewModel(
+            macAddress = macAddress,
+            githubApi = get(),
+            releaseService = get(),
+            deviceConnectionManager = get(),
+        )
+    }
+    viewModel {
+        SoundSyncViewModel(
+            context = androidContext(),
+            soundSyncManager = get(),
+            preferencesRepository = get(),
+            deviceConnectionManager = get(),
+            deviceConfigService = get(),
         )
     }
     viewModel {

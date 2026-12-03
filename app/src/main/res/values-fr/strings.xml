@@ -35,7 +35,6 @@
     <string name="battery_percentage">État de la batterie:</string>
     <string name="refresh_page">Rafraîchir</string>
     <string name="edit_device">Modifier l\'appareil</string>
-    <string name="edit_device_with_name">Modifier l\'appareil - <xliff:g example="WLED" id="device_name">%1$s</xliff:g></string>
     <string name="device_is_visible">L\'appareil est visible</string>
     <string name="device_is_hidden">L\'appareil est caché</string>
     <string name="hidden_status">(Caché)</string>
@@ -72,9 +71,7 @@
     <string name="done">Terminer</string>
     <string name="update_completed">Mise à jour complétée!</string>
     <string name="are_you_sure">Êtes-vous sûr?</string>
-    <string name="device_update_disclaimer_part1">Vous êtes sur le point d\'installer une nouvelle version de WLED sur votre appareil. Si vous aviez une version personnalisée auparavant, vous pouriez perdre des fonctionalités (par exemple, si vous aviez des « usermods », ils pourraient ne plus fonctionner).</string>
-    <string name="device_update_disclaimer_part2">Si quelqu\'un a installé cet appareil pour vous, vous devriez confirmer avec eux qu\'il n\'y a pas de risque à installer cette nouvelle version.</string>
-    <string name="device_update_disclaimer_part3">WLED n\'est pas responsable si quelque chose ne fonctionne plus dû à une mise à jour.</string>
+    <string name="device_update_disclaimer">Installer un nouveau micrologiciel peut retirer des fonctionnalités personnalisées ou des « usermods ». Si quelqu\'un d\'autre a configuré cet appareil, vérifiez d\'abord auprès de cette personne. Procédez à vos propres risques.</string>
     <string name="install_update">Installer la mise à jour</string>
     <string name="no_compatible_version_found">Aucune version compatible</string>
     <string name="no_compatible_version_found_details">Aucune version compatible avec votre appareil n\'a pu être trouvé. Vous devrez faire une installation manuelle.</string>
@@ -118,6 +115,8 @@
     <string name="widget_please_configure">Veuillez configurer</string>
     <string name="widget_toggle_power">Basculer l\'alimentation</string>
     <string name="widget_refresh">Rafraîchir</string>
+    <string name="widget_action_notification_channel">Actions du widget</string>
+    <string name="widget_action_notification_title">Envoi de la commande à l\'appareil WLED</string>
     <string name="select_a_device">Sélectionnez un appareil</string>
 
     <!-- Deep linking -->
@@ -143,5 +142,114 @@
     <string name="local_network_warning_body">WLED a besoin de l\'accès au réseau local pour découvrir et contrôler vos appareils.</string>
     <string name="local_network_instructions">Aller dans Paramètres → Applications → WLED → Autorisations → Appareils à proximité</string>
     <string name="local_network_allow_access">Autoriser l\'accès</string>
+
+    <!-- Sound Sync -->
+    <string name="sound_sync">Synchro Sonore</string>
+    <string name="sound_sync_description">Envoyez des données réactives à l\'audio vers vos appareils WLED avec la synchronisation sonore UDP. Les appareils doivent être en mode Réception dans leurs paramètres de synchronisation audio.</string>
+    <string name="sound_sync_gain">Gain</string>
+    <string name="sound_sync_gain_value">%1$.1fx</string>
+    <string name="sound_sync_agc">Contrôle Automatique du Gain</string>
+    <string name="sound_sync_agc_description">Ajuste automatiquement le gain selon le volume ambiant</string>
+    <string name="sound_sync_agc_mode_normal">Normal</string>
+    <string name="sound_sync_agc_mode_vivid">Vif</string>
+    <string name="sound_sync_agc_mode_lazy">Lent</string>
+    <string name="sound_sync_agc_mode_normal_description">Suit en douceur les changements de volume. Un bon choix par défaut.</string>
+    <string name="sound_sync_agc_mode_vivid_description">Réagit rapidement aux changements de volume pour une réponse plus marquée.</string>
+    <string name="sound_sync_agc_mode_lazy_description">S\'ajuste plus lentement. Idéal pour les effets GEQ ou la musique à large plage dynamique.</string>
+    <string name="sound_sync_squelch">Squelch (seuil de bruit)</string>
+    <string name="sound_sync_squelch_decrease">Réduire le seuil de bruit</string>
+    <string name="sound_sync_squelch_increase">Augmenter le seuil de bruit</string>
+    <string name="sound_sync_squelch_description">Ignore le bruit de fond sous ce seuil lorsqu\'aucune musique ne joue.</string>
+    <string name="sound_sync_port">Port UDP</string>
+    <string name="sound_sync_port_description">Port UDP utilisé pour les données audio multicast. Doit correspondre au port défini dans les paramètres de synchronisation audio de vos appareils WLED (par défaut : 11988).</string>
+    <string name="sound_sync_port_error">Entrez un port valide entre 1 et 65535</string>
+    <string name="sound_sync_send_mode">Mode de transmission</string>
+    <string name="sound_sync_send_mode_unicast">Unicast</string>
+    <string name="sound_sync_send_mode_multicast">Multicast</string>
+    <string name="sound_sync_send_mode_unicast_description">Envoie les données audio directement à chaque appareil WLED en ligne sélectionné. Fonctionne de manière fiable sur la plupart des réseaux Wi-Fi et VLAN.</string>
+    <string name="sound_sync_send_mode_multicast_description">Envoie un seul flux multicast (239.0.0.1) à tous les appareils WLED sur le même réseau. Idéal pour les grandes installations si votre routeur prend en charge le multicast.</string>
+    <string name="sound_sync_target_devices">Appareils cibles</string>
+    <string name="sound_sync_select_devices">Sélectionner</string>
+    <string name="sound_sync_change_devices">Modifier</string>
+    <string name="sound_sync_select_target_devices">Sélectionner les appareils cibles</string>
+    <string name="sound_sync_select_all">Tout sélectionner</string>
+    <string name="sound_sync_deselect_all">Tout désélectionner</string>
+    <string name="sound_sync_no_devices_selected">Choisissez les appareils qui reçoivent l\'audio de la synchronisation sonore.</string>
+    <string name="sound_sync_no_devices_available">Aucun appareil WLED disponible pour le moment.</string>
+    <string name="sound_sync_multicast_all_devices">Le multicast envoie automatiquement l\'audio à tous les appareils WLED sur votre réseau.</string>
+    <plurals name="sound_sync_and_more_devices">
+        <item quantity="one">et %d autre</item>
+        <item quantity="other">et %d autres</item>
+    </plurals>
+    <plurals name="sound_sync_devices_selected">
+        <item quantity="one">%d appareil sélectionné</item>
+        <item quantity="other">%d appareils sélectionnés</item>
+    </plurals>
+    <plurals name="sound_sync_devices_cant_receive_warning">
+        <item quantity="one">%d appareil ne peut pas recevoir la synchronisation sonore</item>
+        <item quantity="other">%d appareils ne peuvent pas recevoir la synchronisation sonore</item>
+    </plurals>
+    <string name="sound_sync_warning_dialog_title">Avertissements de synchronisation sonore</string>
+    <string name="sound_sync_show_issues">Voir les problèmes</string>
+    <string name="sound_sync_check_again">Vérifier à nouveau</string>
+    <string name="sound_sync_no_issues_title">Aucun problème détecté</string>
+    <string name="sound_sync_no_issues_message">Tous les appareils sélectionnés sont prêts à recevoir la synchronisation sonore.</string>
+    <string name="sound_sync_issue_audio_reactive_missing">Le micrologiciel de cet appareil n\'inclut pas AudioReactive.</string>
+    <string name="sound_sync_issue_audio_reactive_disabled">AudioReactive est désactivé dans les paramètres usermod de cet appareil.</string>
+    <string name="sound_sync_issue_sync_disabled">AudioReactive est activé, mais la synchronisation sonore UDP est désactivée.</string>
+    <string name="sound_sync_issue_sync_send_mode">La synchronisation sonore UDP est en mode Envoi au lieu du mode Réception.</string>
+    <string name="sound_sync_issue_invalid_port">Aucun port UDP de synchronisation sonore valide n\'est configuré sur cet appareil.</string>
+    <string name="sound_sync_issue_config_unreachable">Impossible de lire les paramètres AudioReactive de cet appareil. La synchronisation sonore utilisera le port par défaut (11988).</string>
+    <string name="sound_sync_start">Démarrer la Synchro Sonore</string>
+    <string name="sound_sync_stop">Arrêter la Synchro Sonore</string>
+    <string name="sound_sync_running">La synchronisation sonore est active</string>
+    <string name="sound_sync_permission_required">L\'autorisation d\'accès au microphone est requise pour la synchronisation sonore</string>
+    <string name="sound_sync_grant_permission">Accorder l\'autorisation</string>
+    <string name="sound_sync_open_settings">Ouvrir les paramètres</string>
+    <string name="sound_sync_error">Erreur de synchronisation sonore : %1$s</string>
+    <string name="sound_sync_fft_visualization">Visualisation des fréquences</string>
+    <string name="sound_sync_sample_level">Niveau du signal</string>
+    <string name="sound_sync_notification_title">Synchro Sonore active</string>
+    <string name="sound_sync_notification_text">Envoi des données audio aux appareils WLED</string>
+    <string name="sound_sync_notification_stop">Arrêter</string>
+    <string name="sound_sync_notification_channel">Synchro Sonore</string>
+    <string name="sound_sync_notification_channel_description">S\'affiche lorsque la synchronisation sonore est active</string>
+    <string name="sound_sync_error_permission">L\'autorisation d\'accès au microphone est requise</string>
+    <string name="sound_sync_error_capture">Échec du démarrage de la capture audio.</string>
+    <string name="beta_features">Fonctionnalités bêta</string>
+    <string name="beta_badge">BÊTA</string>
+    <string name="sound_sync_beta_setting">Synchro Sonore (Bêta)</string>
+    <string name="sound_sync_beta_setting_description">Activez la bêta de la synchronisation sonore pour essayer cette fonctionnalité en avant-première.</string>
+    <string name="sound_sync_beta_notice">Cette fonctionnalité est actuellement en bêta et peut évoluer dans les prochaines mises à jour.</string>
+    <string name="ignore_validation_warning">Ignorer la validation du micrologiciel peut rendre votre appareil inaccessible par Wi-Fi si ce fichier ne correspond pas à votre matériel.</string>
+    <string name="install_anyway">Installer quand même</string>
+
+    <!-- Firmware Browser -->
+    <string name="browse_versions">Autres versions et sources</string>
+    <string name="reinstall">Réinstaller</string>
+    <string name="firmware_versions">Versions du micrologiciel</string>
+    <string name="firmware_binary">Fichier de micrologiciel</string>
+    <string name="select_firmware_binary">Sélectionner un fichier de micrologiciel</string>
+    <string name="installed_badge">Installé</string>
+    <string name="official_badge">Officiel</string>
+    <string name="switching_source_warning">Vous consultez des versions provenant de %1$s plutôt que de votre source de mise à jour actuelle. Assurez-vous que le fichier sélectionné correspond exactement au matériel de votre contrôleur avant l\'installation.</string>
+    <string name="switching_source_disclaimer">Vous changez la source de mise à jour vers %1$s. Installer un fichier de micrologiciel incompatible peut rendre votre appareil inaccessible par Wi-Fi jusqu\'à une réinstallation par USB.</string>
+    <string name="no_versions_available">Aucune version trouvée pour cette variante</string>
+    <string name="loading_versions">Chargement des versions…</string>
+    <string name="failed_to_load_versions">Impossible de charger les versions depuis GitHub</string>
+    <string name="retry">Réessayer</string>
+    <string name="ota_disabled_notice">Les mises à jour OTA sont désactivées sur cet appareil</string>
+    <string name="device_offline_install_notice">Connectez-vous à cet appareil pour installer un micrologiciel</string>
+    <string name="no_installable_binaries">Aucun fichier de micrologiciel installable dans cette version</string>
+    <string name="select_a_version_from_the_list">Sélectionnez une version du micrologiciel dans la liste</string>
+
+    <!-- Holiday Themes -->
+    <string name="holiday_themes">Thèmes des fêtes</string>
+    <string name="enable_holiday_themes">Activer les thèmes des fêtes</string>
+    <string name="enable_holiday_themes_description">Afficher des animations saisonnières et des accents festifs pendant les fêtes.</string>
+    <string name="holiday_theme_override">Forcer un thème</string>
+    <string name="holiday_theme_automatic">Automatique</string>
+    <string name="holiday_theme_winter_holidays">Fêtes d\'hiver</string>
+    <string name="holiday_theme_new_year">Nouvel An</string>
 
 </resources>

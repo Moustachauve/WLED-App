@@ -1,5 +1,10 @@
 package ca.cgagnier.wlednativeandroid.repository
 
+import ca.cgagnier.wlednativeandroid.domain.HolidayTheme
+import ca.cgagnier.wlednativeandroid.service.soundsync.SoundSyncSendMode
+import ca.cgagnier.wlednativeandroid.service.soundsync.UdpSoundSyncPacket
+import ca.cgagnier.wlednativeandroid.service.soundsync.dsp.AgcMode
+import ca.cgagnier.wlednativeandroid.service.soundsync.dsp.SoundSyncProcessor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
@@ -16,6 +21,7 @@ import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class UserPreferencesRepositoryTest {
@@ -59,6 +65,16 @@ class UserPreferencesRepositoryTest {
         assertFalse(repo.showHiddenDevices.first())
         assertEquals(0L, repo.lastUpdateCheckDate.first())
         assertEquals("", repo.lastChangelogVersionSeen.first())
+        assertEquals(1.0f, repo.soundSyncGain.first())
+        assertFalse(repo.soundSyncAgcEnabled.first())
+        assertEquals(AgcMode.NORMAL, repo.soundSyncAgcMode.first())
+        assertEquals(SoundSyncProcessor.DEFAULT_SQUELCH, repo.soundSyncSquelch.first())
+        assertEquals(UdpSoundSyncPacket.DEFAULT_PORT, repo.soundSyncPort.first())
+        assertEquals(SoundSyncSendMode.UNICAST, repo.soundSyncSendMode.first())
+        assertEquals(emptySet(), repo.soundSyncTargetMacs.first())
+        assertFalse(repo.soundSyncBetaEnabled.first())
+        assertTrue(repo.holidayThemesEnabled.first())
+        assertNull(repo.holidayThemeOverride.first())
     }
 
     @Test
@@ -110,6 +126,83 @@ class UserPreferencesRepositoryTest {
     }
 
     @Test
+    fun updateSoundSyncGain_updatesFlow() = withRepository { repo ->
+        repo.updateSoundSyncGain(3.5f)
+        assertEquals(3.5f, repo.soundSyncGain.first())
+    }
+
+    @Test
+    fun updateSoundSyncAgcEnabled_updatesFlow() = withRepository { repo ->
+        repo.updateSoundSyncAgcEnabled(true)
+        assertTrue(repo.soundSyncAgcEnabled.first())
+    }
+
+    @Test
+    fun updateSoundSyncAgcMode_updatesFlow() = withRepository { repo ->
+        repo.updateSoundSyncAgcMode(AgcMode.VIVID)
+        assertEquals(AgcMode.VIVID, repo.soundSyncAgcMode.first())
+    }
+
+    @Test
+    fun updateSoundSyncSquelch_clampsAndUpdatesFlow() = withRepository { repo ->
+        listOf(
+            35 to 35,
+            150 to SoundSyncProcessor.MAX_SQUELCH,
+            -5 to SoundSyncProcessor.MIN_SQUELCH,
+        ).forEach { (input, expected) ->
+            repo.updateSoundSyncSquelch(input)
+            assertEquals(expected, repo.soundSyncSquelch.first(), "input=$input")
+        }
+    }
+
+    @Test
+    fun updateSoundSyncPort_updatesFlow() = withRepository { repo ->
+        repo.updateSoundSyncPort(12000)
+        assertEquals(12000, repo.soundSyncPort.first())
+    }
+
+    @Test
+    fun updateSoundSyncSendMode_updatesFlow() = withRepository { repo ->
+        repo.updateSoundSyncSendMode(SoundSyncSendMode.MULTICAST)
+        assertEquals(SoundSyncSendMode.MULTICAST, repo.soundSyncSendMode.first())
+    }
+
+    @Test
+    fun updateSoundSyncTargetMacs_updatesFlow() = withRepository { repo ->
+        val selected = setOf("AA:BB:CC:DD:EE:01", "AA:BB:CC:DD:EE:02")
+        repo.updateSoundSyncTargetMacs(selected)
+        assertEquals(selected, repo.soundSyncTargetMacs.first())
+    }
+
+    @Test
+    fun updateSoundSyncBetaEnabled_updatesFlow() = withRepository { repo ->
+        repo.updateSoundSyncBetaEnabled(true)
+        assertTrue(repo.soundSyncBetaEnabled.first())
+
+        repo.updateSoundSyncBetaEnabled(false)
+        assertFalse(repo.soundSyncBetaEnabled.first())
+    }
+
+    @Test
+    fun updateHolidayThemesEnabled_updatesFlow() = withRepository { repo ->
+        repo.updateHolidayThemesEnabled(false)
+        assertFalse(repo.holidayThemesEnabled.first())
+    }
+
+    @Test
+    fun updateHolidayThemeOverride_setsValue() = withRepository { repo ->
+        repo.updateHolidayThemeOverride(HolidayTheme.NewYear)
+        assertEquals(HolidayTheme.NewYear, repo.holidayThemeOverride.first())
+    }
+
+    @Test
+    fun updateHolidayThemeOverride_null_clearsOverride() = withRepository { repo ->
+        repo.updateHolidayThemeOverride(HolidayTheme.WinterHolidays)
+        repo.updateHolidayThemeOverride(null)
+        assertNull(repo.holidayThemeOverride.first())
+    }
+
+    @Test
     fun updatesToOtherPreferences_doNotEmitDuplicateValuesOnUnrelatedFlows() = withRepository { repo ->
         val emissions = mutableListOf<ThemeSettings>()
         val collectJob = launch(UnconfinedTestDispatcher(testScheduler)) {
@@ -146,6 +239,8 @@ class UserPreferencesRepositoryTest {
             repo1.updateShowHiddenDevices(true)
             repo1.updateLastUpdateCheckDate(987654321L)
             repo1.updateLastChangelogVersionSeen("v3.0.0")
+            repo1.updateHolidayThemesEnabled(false)
+            repo1.updateHolidayThemeOverride(HolidayTheme.NewYear)
         } finally {
             // Cancel scope1 to simulate process termination
             scope1.cancel()
@@ -159,5 +254,7 @@ class UserPreferencesRepositoryTest {
         assertTrue(repo2.showHiddenDevices.first())
         assertEquals(987654321L, repo2.lastUpdateCheckDate.first())
         assertEquals("v3.0.0", repo2.lastChangelogVersionSeen.first())
+        assertFalse(repo2.holidayThemesEnabled.first())
+        assertEquals(HolidayTheme.NewYear, repo2.holidayThemeOverride.first())
     }
 }

@@ -29,6 +29,7 @@ final class AppDatabase: Sendable {
     let deviceFirstContactService: DeviceFirstContactService
     let addressValidator: AddressValidator
     let deviceConnectionManager: DeviceConnectionManager
+    let soundSyncDeviceConfigService: SoundSyncDeviceConfigService
     #endif
 
     /// Completes once legacy Core Data devices have been imported and built-in repositories synced into Room.
@@ -67,6 +68,7 @@ final class AppDatabase: Sendable {
         self.deviceFirstContactService = container.deviceFirstContactService
         self.addressValidator = container.addressValidator
         self.deviceConnectionManager = container.deviceConnectionManager
+        self.soundSyncDeviceConfigService = container.soundSyncDeviceConfigService
 
         self.readyTask = Task {
             if !inMemory {
@@ -179,3 +181,7 @@ extension DeviceConnectionManager: @retroactive @unchecked Sendable {}
 extension DeviceUpdateService: @retroactive @unchecked Sendable {}
 extension DeviceFirstContactService: @retroactive @unchecked Sendable {}
 extension AddressValidator: @retroactive @unchecked Sendable {}
+extension SoundSyncDeviceConfigService: @retroactive @unchecked Sendable {}
+extension SoundSyncDeviceConfig: @retroactive @unchecked Sendable {}
+extension SoundSyncUnicastTarget: @retroactive @unchecked Sendable {}
+extension Shared.DeviceWithState: @retroactive @unchecked Sendable {}

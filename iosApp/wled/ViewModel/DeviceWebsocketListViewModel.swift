@@ -70,6 +70,40 @@ final class DeviceWebsocketListViewModel {
         }
     }
 
+    var soundSyncBetaEnabled: Bool = false {
+        didSet {
+            guard soundSyncBetaEnabled != oldValue, !isSyncingPreferences else { return }
+            let enabled = soundSyncBetaEnabled
+            persistPreference { try await $0.updateSoundSyncBetaEnabled(enabled: enabled) }
+        }
+    }
+
+    var holidayThemesEnabled: Bool = true {
+        didSet {
+            guard holidayThemesEnabled != oldValue, !isSyncingPreferences else { return }
+            let enabled = holidayThemesEnabled
+            persistPreference { try await $0.updateHolidayThemesEnabled(enabled: enabled) }
+        }
+    }
+
+    var holidayThemeOverride: HolidayTheme? {
+        didSet {
+            guard holidayThemeOverride != oldValue, !isSyncingPreferences else { return }
+            let selectedOverride = holidayThemeOverride
+            persistPreference { try await $0.updateHolidayThemeOverride(override: selectedOverride) }
+        }
+    }
+
+    private var currentDate: CalendarDate
+
+    var activeHolidayTheme: HolidayTheme? {
+        HolidayThemeResolver.shared.resolve(
+            enabled: holidayThemesEnabled,
+            override: holidayThemeOverride,
+            date: currentDate
+        )
+    }
+
     // MARK: - Private Properties
 
     private let connectionManager: DeviceConnectionManager
@@ -77,15 +111,12 @@ final class DeviceWebsocketListViewModel {
     private let deviceFirstContactService: DeviceFirstContactService
     private let userPreferencesRepository: UserPreferencesRepository
     @ObservationIgnored private let discoveryService: any DeviceDiscovering
+    @ObservationIgnored private let currentDateProvider: () -> CalendarDate
 
-    @ObservationIgnored private var deviceMap: [String: DeviceWithState] = [:]
-    @ObservationIgnored private var latestSharedDevices: [Shared.DeviceWithState] = []
+    @ObservationIgnored private let partitionCache = DevicePartitionCache()
     @ObservationIgnored private let widgetSnapshotStore: WledWidgetSnapshotStore
     @ObservationIgnored private var isSyncingPreferences = false
     @ObservationIgnored private var autoDiscoveryTask: Task<Void, Never>?
-
-    /// Amount of time (in milliseconds) after a device becomes offline before it is considered offline.
-    private static let offlineGracePeriodMs: Int64 = 60_000
 
     // MARK: - Initialization
 
@@ -93,13 +124,16 @@ final class DeviceWebsocketListViewModel {
         connectionManager: DeviceConnectionManager? = nil,
         database: AppDatabase = .shared,
         discoveryService: (any DeviceDiscovering)? = nil,
-        widgetSnapshotStore: WledWidgetSnapshotStore = .shared
+        widgetSnapshotStore: WledWidgetSnapshotStore = .shared,
+        currentDateProvider: @escaping () -> CalendarDate = { PlatformKt.currentLocalDate() }
     ) {
         self.database = database
         self.connectionManager = connectionManager ?? database.deviceConnectionManager
         self.deviceFirstContactService = database.deviceFirstContactService
         self.userPreferencesRepository = database.userPreferencesRepository
         self.widgetSnapshotStore = widgetSnapshotStore
+        self.currentDateProvider = currentDateProvider
+        self.currentDate = currentDateProvider()
 
         let resolvedDiscoveryService = discoveryService ?? DiscoveryService()
         self.discoveryService = resolvedDiscoveryService
@@ -123,6 +157,9 @@ final class DeviceWebsocketListViewModel {
             group.addTask { await self.observeShowOfflineDevicesLast() }
             group.addTask { await self.observeThemeMode() }
             group.addTask { await self.observeAutoDiscovery() }
+            group.addTask { await self.observeSoundSyncBetaEnabled() }
+            group.addTask { await self.observeHolidayThemesEnabled() }
+            group.addTask { await self.observeHolidayThemeOverride() }
             group.addTask { await self.observePausedState() }
             group.addTask { await self.runOfflineGracePeriodTimer() }
         }
@@ -152,6 +189,24 @@ final class DeviceWebsocketListViewModel {
 
     private func observeAutoDiscovery() async {
         await observePreference(userPreferencesRepository.autoDiscovery) { autoDiscovery = $0.boolValue }
+    }
+
+    private func observeSoundSyncBetaEnabled() async {
+        await observePreference(userPreferencesRepository.soundSyncBetaEnabled) {
+            soundSyncBetaEnabled = $0.boolValue
+        }
+    }
+
+    private func observeHolidayThemesEnabled() async {
+        await observePreference(userPreferencesRepository.holidayThemesEnabled) {
+            holidayThemesEnabled = $0.boolValue
+        }
+    }
+
+    private func observeHolidayThemeOverride() async {
+        await observePreference(userPreferencesRepository.holidayThemeOverride) {
+            holidayThemeOverride = $0
+        }
     }
 
     /// Mirrors a persisted preference into a local property without echoing the change back to the repository.
@@ -194,53 +249,25 @@ final class DeviceWebsocketListViewModel {
     }
 
     private func syncDevicesWithState(_ sharedDevices: [Shared.DeviceWithState]) {
-        latestSharedDevices = sharedDevices
-        var updatedList: [DeviceWithState] = []
-        let newMacs = Set(sharedDevices.map { $0.device.macAddress })
-
-        // Prune removed devices from in-memory cache
-        deviceMap = deviceMap.filter { newMacs.contains($0.key) }
-
-        for shared in sharedDevices {
-            let mac = shared.device.macAddress
-            let wrapper: DeviceWithState
-            if let existing = deviceMap[mac] {
-                if existing.device != shared.device {
-                    existing.device = shared.device
-                }
-                if existing.stateInfo != shared.stateInfo {
-                    existing.stateInfo = shared.stateInfo
-                }
-                if existing.websocketStatus != shared.websocketStatus {
-                    existing.websocketStatus = shared.websocketStatus
-                }
-                if existing.availableUpdateVersion != shared.updateVersionTag {
-                    existing.availableUpdateVersion = shared.updateVersionTag
-                }
-                wrapper = existing
-            } else {
-                let newDevice = DeviceWithState(initialDevice: shared.device)
-                newDevice.stateInfo = shared.stateInfo
-                newDevice.websocketStatus = shared.websocketStatus
-                newDevice.availableUpdateVersion = shared.updateVersionTag
-                deviceMap[mac] = newDevice
-                wrapper = newDevice
-            }
-
-            updatedList.append(wrapper)
-        }
-
-        self.allDevicesWithState = updatedList
+        self.allDevicesWithState = partitionCache.sync(sharedDevices)
         self.updateFilteredDevices(currentTime: Date())
         self.widgetSnapshotStore.sync(devices: sharedDevices)
     }
+}
 
-    // MARK: - Lifecycle (Call these from App ScenePhase)
+// MARK: - Lifecycle, Actions & Discovery
 
+extension DeviceWebsocketListViewModel {
     func onPause() {
         cancelAutoDiscovery()
         discoveryService.stop()
         connectionManager.onPause()
+    }
+
+    private func refreshDate() {
+        let newDate = currentDateProvider()
+        guard newDate != currentDate else { return }
+        currentDate = newDate
     }
 
     /// Resumes device connections and starts automatic discovery if the user has it enabled.
@@ -248,6 +275,7 @@ final class DeviceWebsocketListViewModel {
     /// - Returns: The pending auto-discovery task, so callers (tests) can await its completion.
     @discardableResult
     func onResume() -> Task<Void, Never> {
+        refreshDate()
         connectionManager.onResume()
         cancelAutoDiscovery()
         let task = Task { await startAutoDiscoveryIfEnabled() }
@@ -287,26 +315,17 @@ final class DeviceWebsocketListViewModel {
     }
 
     func updateFilteredDevices(currentTime: Date = Date()) {
-        let currentTimeMillis = Int64(currentTime.timeIntervalSince1970 * 1000.0)
-        let partitioned = PartitionedDevicesKt.partitionDevices(
-            devices: latestSharedDevices,
-            showHiddenDevices: showHiddenDevices,
-            currentTimeMillis: currentTimeMillis,
-            offlineGracePeriodMs: Self.offlineGracePeriodMs
-        )
-        let visible = partitioned.visible.compactMap { deviceMap[$0.device.macAddress] }
-        let online = partitioned.online.compactMap { deviceMap[$0.device.macAddress] }
-        let offline = partitioned.offline.compactMap { deviceMap[$0.device.macAddress] }
+        let partitioned = partitionCache.partition(showHiddenDevices: showHiddenDevices, currentTime: currentTime)
 
         // Only update if content changed to avoid unnecessary SwiftUI view body evaluations
-        if self.visibleDevices != visible {
-            self.visibleDevices = visible
+        if self.visibleDevices != partitioned.visible {
+            self.visibleDevices = partitioned.visible
         }
-        if self.onlineDevices != online {
-            self.onlineDevices = online
+        if self.onlineDevices != partitioned.online {
+            self.onlineDevices = partitioned.online
         }
-        if self.offlineDevices != offline {
-            self.offlineDevices = offline
+        if self.offlineDevices != partitioned.offline {
+            self.offlineDevices = partitioned.offline
         }
     }
 

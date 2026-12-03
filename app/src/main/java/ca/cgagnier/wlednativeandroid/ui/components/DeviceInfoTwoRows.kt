@@ -12,13 +12,18 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlexAlignItems
+import androidx.compose.foundation.layout.FlexBox
+import androidx.compose.foundation.layout.FlexBoxScope
+import androidx.compose.foundation.layout.FlexDirection
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
@@ -26,32 +31,43 @@ import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults.rememberTooltipPositionProvider
 import androidx.compose.material3.rememberTooltipState
+import androidx.compose.material3.toPath
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Matrix
-import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.node.LayoutModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
-import androidx.graphics.shapes.circle
-import androidx.graphics.shapes.star
-import androidx.graphics.shapes.toPath
 import ca.cgagnier.wlednativeandroid.R
 import ca.cgagnier.wlednativeandroid.model.AP_MODE_MAC_ADDRESS
 import ca.cgagnier.wlednativeandroid.model.Device
@@ -64,6 +80,18 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
+enum class DeviceStatusVisibility {
+    Full,
+    WithoutWebsocket,
+    None,
+}
+
+@Immutable
+data class DeviceInfoTwoRowsStyle(
+    val titleStyle: TextStyle? = null,
+    val statusVisibility: DeviceStatusVisibility = DeviceStatusVisibility.Full,
+)
+
 @Composable
 fun DeviceInfoTwoRows(
     modifier: Modifier = Modifier,
@@ -71,76 +99,115 @@ fun DeviceInfoTwoRows(
     // Used to update the lastSeen message frequently, leave 0 for no updates
     currentTime: Long = 0,
     nameMaxLines: Int = 2,
+    style: DeviceInfoTwoRowsStyle = DeviceInfoTwoRowsStyle(),
 ) {
     val updateTag = device.updateVersionTag
+    val resolvedTitleStyle = style.titleStyle ?: MaterialTheme.typography.titleLarge
 
     Column(modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 deviceName(device.device),
-                style = MaterialTheme.typography.titleLarge,
+                style = resolvedTitleStyle,
                 maxLines = nameMaxLines,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Row(
+        FlexBox(
             modifier = Modifier.padding(bottom = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            config = {
+                direction(FlexDirection.Row)
+                alignItems(FlexAlignItems.Center)
+            },
         ) {
-            // TODO: This row should be replaced with a ConstraintLayout or something similar.
-            //  This would allow for the offline message to also be truncated dynamically if
-            //  the address + offline message can't both fit. Right now, only the address can be
-            //  truncated. This is due to the limitation of the weight system of a row. When using
-            //  `fill = false`, the unused space is not distributed to the other elements.
-            WebsocketStatusIndicator(device.websocketStatus)
+            if (style.statusVisibility == DeviceStatusVisibility.Full) {
+                WebsocketStatusIndicator(
+                    device.websocketStatus,
+                    modifier = Modifier.flex { shrink(0f) },
+                )
+            }
             Text(
                 device.device.address,
                 style = MaterialTheme.typography.labelMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
+                modifier = Modifier
+                    .flex { shrink(1f) }
+                    .allowShrinkBelowMinIntrinsic(),
             )
-            deviceNetworkStrengthImage(device)
-            deviceBatteryPercentageImage(device)
-
-            if (updateTag != null) {
-                Icon(
-                    painter = painterResource(R.drawable.baseline_download_24),
-                    contentDescription = stringResource(R.string.network_status),
-                    modifier = Modifier
-                        .padding(start = 4.dp)
-                        .height(20.dp),
+            if (style.statusVisibility != DeviceStatusVisibility.None) {
+                deviceNetworkStrengthImage(
+                    device,
+                    modifier = Modifier.flex { shrink(0f) },
+                )
+                deviceSoundSyncImage(
+                    device,
+                    modifier = Modifier.flex { shrink(0f) },
+                )
+                deviceBatteryPercentageImage(
+                    device,
+                    modifier = Modifier.flex { shrink(0f) },
                 )
             }
-            if (!device.isOnline) {
-                OfflineSinceText(
-                    device.device,
-                    currentTime = currentTime,
-                    modifier = Modifier
-                        .padding(start = 4.dp),
-                )
-            }
-            if (device.device.isHidden) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_baseline_visibility_off_24),
-                    contentDescription = stringResource(R.string.description_back_button),
-                    modifier = Modifier
-                        .padding(start = 4.dp)
-                        .height(16.dp),
-                )
-                Text(
-                    stringResource(R.string.hidden_status),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 4.dp),
-                )
-            }
+            DeviceStatusBadges(
+                device = device,
+                updateTag = updateTag,
+                currentTime = currentTime,
+                showLiveStatus = style.statusVisibility != DeviceStatusVisibility.None,
+            )
         }
     }
 }
 
 @Composable
-fun WebsocketStatusIndicator(websocketState: WebsocketStatus) {
+private fun FlexBoxScope.DeviceStatusBadges(
+    device: DeviceWithState,
+    updateTag: String?,
+    currentTime: Long,
+    showLiveStatus: Boolean,
+) {
+    if (showLiveStatus && updateTag != null) {
+        Icon(
+            painter = painterResource(R.drawable.baseline_download_24),
+            contentDescription = stringResource(R.string.network_status),
+            modifier = Modifier
+                .flex { shrink(0f) }
+                .padding(start = 4.dp)
+                .size(20.dp),
+        )
+    }
+    if (showLiveStatus && !device.isOnline) {
+        OfflineSinceText(
+            device.device,
+            currentTime = currentTime,
+            modifier = Modifier
+                .flex { shrink(1f) }
+                .allowShrinkBelowMinIntrinsic()
+                .padding(start = 4.dp),
+        )
+    }
+    if (device.device.isHidden) {
+        Icon(
+            painter = painterResource(R.drawable.ic_baseline_visibility_off_24),
+            contentDescription = null,
+            modifier = Modifier
+                .flex { shrink(0f) }
+                .padding(start = 4.dp)
+                .size(16.dp),
+        )
+        Text(
+            stringResource(R.string.hidden_status),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .flex { shrink(0f) }
+                .padding(start = 4.dp),
+        )
+    }
+}
+
+@Composable
+fun WebsocketStatusIndicator(websocketState: WebsocketStatus, modifier: Modifier = Modifier) {
     val tooltipTextResource = when (websocketState) {
         WebsocketStatus.CONNECTED -> R.string.websocket_connected
         WebsocketStatus.CONNECTING -> R.string.websocket_connecting
@@ -154,21 +221,56 @@ fun WebsocketStatusIndicator(websocketState: WebsocketStatus) {
             }
         },
         state = rememberTooltipState(),
+        modifier = modifier,
     ) {
         WebsocketStatusShape(websocketState)
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private fun getWebsocketShape(status: WebsocketStatus): RoundedPolygon = when (status) {
+    WebsocketStatus.CONNECTED -> MaterialShapes.Circle
+    WebsocketStatus.CONNECTING -> MaterialShapes.VerySunny
+    WebsocketStatus.DISCONNECTED -> MaterialShapes.Diamond
+}
+
+@Composable
+private fun rememberWebsocketShapeMorph(websocketState: WebsocketStatus): Pair<Morph, State<Float>> {
+    val targetShape = getWebsocketShape(websocketState)
+    var startShape by remember { mutableStateOf(targetShape) }
+    var endShape by remember { mutableStateOf(targetShape) }
+    var hasTransitioned by remember { mutableStateOf(false) }
+    val progress = remember { Animatable(1f) }
+
+    if (hasTransitioned || targetShape != endShape) {
+        LaunchedEffect(targetShape) {
+            if (targetShape != endShape) {
+                hasTransitioned = true
+                startShape = endShape
+                endShape = targetShape
+                progress.snapTo(0f)
+                progress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMedium,
+                    ),
+                )
+            }
+        }
+    }
+    val morph = remember(startShape, endShape) { Morph(startShape, endShape) }
+    val progressState = remember { progress.asState() }
+    return morph to progressState
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun WebsocketStatusShape(websocketState: WebsocketStatus) {
-    val connectedColor = MaterialTheme.colorScheme.primary
-    val connectingColor = MaterialTheme.colorScheme.tertiary
-    val disconnectedColor = MaterialTheme.colorScheme.error
-
     val targetColor = when (websocketState) {
-        WebsocketStatus.CONNECTED -> connectedColor
-        WebsocketStatus.CONNECTING -> connectingColor
-        WebsocketStatus.DISCONNECTED -> disconnectedColor
+        WebsocketStatus.CONNECTED -> MaterialTheme.colorScheme.primary
+        WebsocketStatus.CONNECTING -> MaterialTheme.colorScheme.tertiary
+        WebsocketStatus.DISCONNECTED -> MaterialTheme.colorScheme.error
     }
     val animatedColor by animateColorAsState(
         targetValue = targetColor,
@@ -176,89 +278,51 @@ fun WebsocketStatusShape(websocketState: WebsocketStatus) {
         label = "ColorAnimation",
     )
 
-    // Infinite Rotation for "Connecting" state
-    val infiniteTransition = rememberInfiniteTransition(label = "Spin")
-    val rotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1500, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "Rotation",
-    )
-
-    // TODO: Replace those RoundedPolygon with MaterialShapes (cookies) when available
-    fun getWebsocketShape(status: WebsocketStatus): RoundedPolygon = when (status) {
-        // Circle = Stable, Connected
-        WebsocketStatus.CONNECTED -> RoundedPolygon.circle()
-
-        // Scalloped/Star shape = Active, Gear-like
-        WebsocketStatus.CONNECTING -> RoundedPolygon.star(
-            8,
-            innerRadius = 0.7f,
-            rounding = CornerRounding(0.1f),
-        )
-
-        // Square/Diamond = Stopped, Error
-        WebsocketStatus.DISCONNECTED -> RoundedPolygon(4, rounding = CornerRounding(0.25f))
-    }
-
-    // State to hold the transition shapes
-    // We initialize both to the current state so it starts static
-    var startShape by remember { mutableStateOf(getWebsocketShape(websocketState)) }
-    var endShape by remember { mutableStateOf(getWebsocketShape(websocketState)) }
-    val progress = remember { Animatable(1f) }
-
-    // When the state changes, shift the shapes and trigger animation
-    LaunchedEffect(websocketState) {
-        startShape = endShape // The old 'end' becomes the new 'start'
-        endShape = getWebsocketShape(websocketState) // Create the new target
-
-        // Reset progress to 0 and animate to 1
-        progress.snapTo(0f)
-        progress.animateTo(
-            targetValue = 1f,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioMediumBouncy,
-                stiffness = Spring.StiffnessMedium,
+    val rotationState: State<Float>? = if (websocketState == WebsocketStatus.CONNECTING) {
+        val infiniteTransition = rememberInfiniteTransition(label = "Spin")
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1500, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Restart,
             ),
+            label = "Rotation",
         )
+    } else {
+        null
     }
-    val morph = remember(startShape, endShape) {
-        Morph(startShape, endShape)
-    }
+
+    val (morph, progressState) = rememberWebsocketShapeMorph(websocketState)
+    val path = remember { Path() }
+    val matrix = remember { Matrix() }
 
     Box(
         modifier = Modifier
             .padding(end = 4.dp)
             .size(12.dp)
-            .drawWithCache {
-                val matrix = Matrix()
-                matrix.translate(size.width / 2f, size.height / 2f)
-                matrix.scale(size.width / 2f, size.height / 2f)
-
-                // Apply rotation ONLY if connecting
-                if (websocketState == WebsocketStatus.CONNECTING) {
-                    matrix.rotateZ(rotation)
-                }
-                val path = morph.toPath(progress = progress.value).asComposePath()
+            .graphicsLayer {
+                rotationZ = rotationState?.value ?: 0f
+            }
+            .drawBehind {
+                path.rewind()
+                morph.toPath(progress = progressState.value, path = path)
+                matrix.reset()
+                matrix.scale(x = size.width, y = size.height)
                 path.transform(matrix)
+                path.translate(size.center - path.getBounds().center)
 
-                onDrawBehind {
-                    val style = if (websocketState == WebsocketStatus.DISCONNECTED) {
-                        Stroke(1.7.dp.toPx())
-                    } else {
-                        Fill
-                    }
-                    drawPath(
-                        path,
-                        color = animatedColor,
-                        style = style,
-                    )
+                val style = if (websocketState == WebsocketStatus.DISCONNECTED) {
+                    Stroke(1.7.dp.toPx())
+                } else {
+                    Fill
                 }
+                drawPath(
+                    path = path,
+                    color = animatedColor,
+                    style = style,
+                )
             },
-
     )
 }
 
@@ -274,6 +338,8 @@ fun OfflineSinceText(
             "(${stringResource(R.string.is_offline)})",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = modifier,
         )
         return
@@ -305,12 +371,14 @@ fun OfflineSinceText(
             }
         },
         state = rememberTooltipState(),
+        modifier = modifier,
     ) {
         Text(
             text = "($offlineText)",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = modifier,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -367,4 +435,33 @@ fun AnimatedWebsocketPreview() {
             DeviceInfoTwoRows(device = device, modifier = Modifier.padding(16.dp))
         }
     }
+}
+
+/**
+ * Lets [FlexBox] shrink single-token text children below their `minIntrinsicWidth` so
+ * [TextOverflow.Ellipsis] can trigger instead of overflowing horizontally.
+ */
+private fun Modifier.allowShrinkBelowMinIntrinsic(): Modifier = this then ZeroMinIntrinsicWidthElement
+
+private data object ZeroMinIntrinsicWidthElement : ModifierNodeElement<ZeroMinIntrinsicWidthNode>() {
+    override fun create() = ZeroMinIntrinsicWidthNode()
+
+    override fun update(node: ZeroMinIntrinsicWidthNode) = Unit
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "allowShrinkBelowMinIntrinsic"
+    }
+}
+
+private class ZeroMinIntrinsicWidthNode :
+    Modifier.Node(),
+    LayoutModifierNode {
+    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+        val placeable = measurable.measure(constraints)
+        return layout(placeable.width, placeable.height) {
+            placeable.placeRelative(0, 0)
+        }
+    }
+
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int): Int = 0
 }

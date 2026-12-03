@@ -8,11 +8,19 @@ private typealias State = SwiftUI.State
 enum DeviceDetailRoute: Hashable {
     case edit(deviceId: String)
     case updateDetails(deviceId: String)
+    case firmwareBrowser(deviceId: String)
+    case firmwareVersionDetails(deviceId: String, repositoryId: Int64, tagName: String)
+}
+
+extension EnvironmentValues {
+    @Entry var renderWebView: Bool = true
 }
 
 struct DeviceView: View {
     @Environment(\.colorScheme) var colorScheme
+    @Environment(\.renderWebView) private var renderWebView
     var device: DeviceWithState
+    var database: AppDatabase = .shared
 
     @State var showDownloadFinished = false
     @State var shouldWebViewRefresh = false
@@ -21,28 +29,30 @@ struct DeviceView: View {
 
     var body: some View {
         ZStack {
-            WebView(
-                url: getDeviceAddress(),
-                reload: $shouldWebViewRefresh,
-                isError: $isWebViewError,
-                isLoading: $isWebViewLoading
-            ) { _ in
-                withAnimation {
-                    showDownloadFinished = true
-                }
-                Task {
-                    try? await Task.sleep(for: .seconds(3))
-                    guard !Task.isCancelled else { return }
+            if renderWebView {
+                WebView(
+                    url: getDeviceAddress(),
+                    reload: $shouldWebViewRefresh,
+                    isError: $isWebViewError,
+                    isLoading: $isWebViewLoading
+                ) { _ in
                     withAnimation {
-                        showDownloadFinished = false
+                        showDownloadFinished = true
+                    }
+                    Task {
+                        try? await Task.sleep(for: .seconds(3))
+                        guard !Task.isCancelled else { return }
+                        withAnimation {
+                            showDownloadFinished = false
+                        }
                     }
                 }
-            }
-            .opacity(isWebViewError ? 0 : 1)
-            .accessibilityHidden(isWebViewError)
-            .overlay(alignment: .top) {
-                if isWebViewLoading && !isWebViewError {
-                    IndeterminateProgressBar()
+                .opacity(isWebViewError ? 0 : 1)
+                .accessibilityHidden(isWebViewError)
+                .overlay(alignment: .top) {
+                    if isWebViewLoading && !isWebViewError {
+                        IndeterminateProgressBar()
+                    }
                 }
             }
 
@@ -53,11 +63,9 @@ struct DeviceView: View {
             if showDownloadFinished {
                 VStack {
                     Spacer()
-                    Text("Download Completed")
+                    Label("Download Completed", systemImage: "checkmark.circle.fill")
                         .font(.title3)
-                        .padding()
-                        .background(.regularMaterial)
-                        .clipShape(RoundedRectangle(cornerRadius: 15))
+                        .adaptiveToastSurface()
                         .padding(.bottom)
                 }
                 .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -69,11 +77,21 @@ struct DeviceView: View {
         .navigationDestination(for: DeviceDetailRoute.self) { route in
             switch route {
             case .edit:
-                DeviceEditView(device: device)
+                DeviceEditView(device: device, database: database)
                     .id(device.id)
             case .updateDetails:
-                DeviceUpdateDetails(device: device)
+                DeviceUpdateDetails(device: device, database: database)
                     .id(device.id)
+            case .firmwareBrowser:
+                DeviceFirmwareBrowserView(device: device, database: database)
+                    .id(device.id)
+            case .firmwareVersionDetails(_, let repositoryId, let tagName):
+                DeviceUpdateDetails(
+                    device: device,
+                    target: .specificVersion(repositoryId: repositoryId, tagName: tagName),
+                    database: database
+                )
+                .id("\(device.id):\(repositoryId):\(tagName)")
             }
         }
         .onChange(of: device.device.address) {
@@ -87,15 +105,14 @@ struct DeviceView: View {
         ToolbarItem(placement: .principal) {
             DeviceInfoTwoRows(device: device)
         }
-        ToolbarItem(placement: .primaryAction) {
+        ToolbarItemGroup(placement: .primaryAction) {
+            Button("Refresh", systemImage: "arrow.clockwise", action: refreshWebView)
+
             NavigationLink(value: DeviceDetailRoute.edit(deviceId: device.id)) {
                 Label("Settings", systemImage: "gear")
-                // This badge only works on iOS 26+, but that's fine.
+                    // This badge only works on iOS 26+, but that's fine.
                     .badge(getToolbarBadgeCount())
             }
-        }
-        ToolbarItem(placement: .automatic) {
-            Button("Refresh", systemImage: "arrow.clockwise", action: refreshWebView)
         }
     }
 
@@ -139,6 +156,21 @@ private struct IndeterminateProgressBar: View {
             }
         }
         .accessibilityHidden(true)
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func adaptiveToastSurface() -> some View {
+        if #available(iOS 26.0, *) {
+            padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .glassEffect(.regular, in: .capsule)
+        } else {
+            padding()
+                .background(.regularMaterial)
+                .clipShape(.rect(cornerRadius: 15))
+        }
     }
 }
 

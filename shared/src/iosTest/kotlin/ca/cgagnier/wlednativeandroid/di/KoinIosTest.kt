@@ -29,6 +29,7 @@ class KoinIosTest {
             assertNotNull(container.deviceUpdateManager)
             assertNotNull(container.githubApi)
             assertNotNull(container.deviceApiFactory)
+            assertNotNull(container.soundSyncDeviceConfigService)
             assertNotNull(container.koin.get<DeviceConnectionManagerConfig>())
             assertNotNull(container.koin.get<WebsocketClientFactory>())
             assertNotNull(container.koin.get<HttpClient>())

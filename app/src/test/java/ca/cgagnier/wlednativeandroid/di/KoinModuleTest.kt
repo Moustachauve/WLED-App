@@ -10,14 +10,18 @@ import ca.cgagnier.wlednativeandroid.service.DeviceDiscovery
 import ca.cgagnier.wlednativeandroid.service.DeviceFirstContactService
 import ca.cgagnier.wlednativeandroid.service.NetworkConnectivityManager
 import ca.cgagnier.wlednativeandroid.service.WidgetStateSync
+import ca.cgagnier.wlednativeandroid.service.soundsync.SoundSyncDeviceConfigService
+import ca.cgagnier.wlednativeandroid.service.soundsync.SoundSyncManager
 import ca.cgagnier.wlednativeandroid.ui.ChangelogViewModel
 import ca.cgagnier.wlednativeandroid.ui.MainViewModel
 import ca.cgagnier.wlednativeandroid.ui.homeScreen.DeviceListDetailViewModel
 import ca.cgagnier.wlednativeandroid.ui.homeScreen.deviceAdd.DeviceAddViewModel
 import ca.cgagnier.wlednativeandroid.ui.homeScreen.deviceEdit.DeviceEditViewModel
+import ca.cgagnier.wlednativeandroid.ui.homeScreen.firmwareBrowser.FirmwareBrowserViewModel
 import ca.cgagnier.wlednativeandroid.ui.homeScreen.list.DeviceWebsocketListViewModel
 import ca.cgagnier.wlednativeandroid.ui.homeScreen.update.UpdateInstallingViewModel
 import ca.cgagnier.wlednativeandroid.ui.settingsScreen.SettingsViewModel
+import ca.cgagnier.wlednativeandroid.ui.soundsync.SoundSyncViewModel
 import ca.cgagnier.wlednativeandroid.ui.theme.ThemeViewModel
 import ca.cgagnier.wlednativeandroid.widget.WledWidgetManager
 import io.mockk.every
@@ -30,6 +34,7 @@ import org.junit.jupiter.api.io.TempDir
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
+import org.koin.core.parameter.parametersOf
 import org.koin.dsl.module
 import org.koin.test.KoinTest
 import org.koin.test.get
@@ -72,15 +77,19 @@ class KoinModuleTest : KoinTest {
         assertNotNull(get<ThemeViewModel>())
         assertNotNull(get<UpdateInstallingViewModel>())
         assertNotNull(get<DeviceEditViewModel>())
+        assertNotNull(get<FirmwareBrowserViewModel> { parametersOf("AA:BB:CC:DD:EE:01") })
         assertNotNull(get<DeviceListDetailViewModel>())
         assertNotNull(get<DeviceWebsocketListViewModel>())
         assertNotNull(get<DeviceAddViewModel>())
+        assertNotNull(get<SoundSyncViewModel>())
     }
 
     @Test
     fun resolveAppServices() {
         assertNotNull(get<WledWidgetManager>())
         assertNotNull(get<WidgetStateSync>())
+        assertNotNull(get<SoundSyncManager>())
+        assertNotNull(get<SoundSyncDeviceConfigService>())
         assertNotNull(get<DeviceConnectionManagerConfig>())
         assertNotNull(get<DeviceConnectionManager>())
         assertNotNull(get<DeviceFirstContactService>())

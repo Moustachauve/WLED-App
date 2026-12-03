@@ -1,10 +1,7 @@
 package ca.cgagnier.wlednativeandroid.ui.homeScreen.deviceEdit
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -13,15 +10,16 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -30,24 +28,25 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -64,13 +63,18 @@ import ca.cgagnier.wlednativeandroid.model.wledapi.State
 import ca.cgagnier.wlednativeandroid.model.wledapi.Wifi
 import ca.cgagnier.wlednativeandroid.service.websocket.DeviceWithState
 import ca.cgagnier.wlednativeandroid.service.websocket.WebsocketStatus
+import ca.cgagnier.wlednativeandroid.ui.components.DeviceInfoCard
 import ca.cgagnier.wlednativeandroid.ui.components.DeviceVisibleSwitch
-import ca.cgagnier.wlednativeandroid.ui.components.deviceName
 import ca.cgagnier.wlednativeandroid.ui.homeScreen.update.UpdateDetailsDialog
 import ca.cgagnier.wlednativeandroid.ui.homeScreen.update.UpdateDisclaimerDialog
 import ca.cgagnier.wlednativeandroid.ui.homeScreen.update.UpdateInstallingDialog
 import ca.cgagnier.wlednativeandroid.ui.theme.WLEDNativeTheme
+import ca.cgagnier.wlednativeandroid.ui.theme.holiday.HolidayTopBar
+import ca.cgagnier.wlednativeandroid.ui.theme.holiday.holidayCardColors
+import ca.cgagnier.wlednativeandroid.ui.theme.holiday.holidayParticles
+import ca.cgagnier.wlednativeandroid.ui.theme.holiday.winterHolidayCardDecoration
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
 
 /**
@@ -84,6 +88,7 @@ fun DeviceEdit(
     device: DeviceWithState,
     canNavigateBack: Boolean,
     navigateUp: () -> Unit,
+    onBrowseVersions: () -> Unit = {},
     viewModel: DeviceEditViewModel = koinViewModel(key = "DeviceEdit:${device.device.macAddress}"),
 ) {
     val vmState by viewModel.uiState.collectAsState()
@@ -100,6 +105,7 @@ fun DeviceEdit(
         onDeviceHiddenChange = { viewModel.updateDeviceHidden(device.device, it) },
         onBranchChange = { viewModel.updateDeviceBranch(device.device, it) },
         onCheckForUpdates = { viewModel.checkForUpdates(device.device) },
+        onBrowseVersions = onBrowseVersions,
         onSeeUpdateDetails = { tag ->
             if (tag.isNotEmpty()) {
                 viewModel.showUpdateDetails(device.device.repositoryId, tag)
@@ -116,9 +122,7 @@ fun DeviceEdit(
             viewModel.hideUpdateDisclaimer()
             viewModel.startUpdateInstall(version)
         },
-        onInstallFinished = { wasSuccessful ->
-            viewModel.stopUpdateInstall(device = device, wasSuccessful = wasSuccessful)
-        },
+        onInstallFinished = viewModel::stopUpdateInstall,
     )
 
     DeviceEditContent(
@@ -152,20 +156,22 @@ fun DeviceEditContent(
 
     Scaffold(
         topBar = {
-            DeviceEditAppBar(
-                device = device,
-                canNavigateBack = canNavigateBack,
-                navigateUp = navigateUp,
-            )
+            HolidayTopBar {
+                DeviceEditAppBar(
+                    canNavigateBack = canNavigateBack,
+                    navigateUp = navigateUp,
+                )
+            }
         },
     ) { innerPadding ->
         Card(
             modifier = Modifier
                 .padding(innerPadding)
+                .holidayParticles()
                 .padding(horizontal = 3.dp)
                 .fillMaxHeight()
                 .height(IntrinsicSize.Max),
-            colors = CardDefaults.cardColors(
+            colors = holidayCardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
             ),
         ) {
@@ -174,13 +180,11 @@ fun DeviceEditContent(
                     .verticalScroll(rememberScrollState())
                     .padding(12.dp),
             ) {
-                OutlinedTextField(
-                    value = device.device.address,
-                    enabled = false,
-                    onValueChange = {},
-                    label = { Text(stringResource(R.string.ip_address_or_url)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                DeviceInfoCard(
+                    device = device,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
                 )
                 CustomNameTextField(device.device, actions.onCustomNameChange)
                 DeviceVisibleSwitch(
@@ -197,6 +201,7 @@ fun DeviceEditContent(
                     device = device,
                     uiState = uiState,
                     onCheckForUpdates = actions.onCheckForUpdates,
+                    onBrowseVersions = actions.onBrowseVersions,
                     onSeeUpdateDetails = actions.onSeeUpdateDetails,
                 )
                 Spacer(Modifier.height(24.dp))
@@ -231,7 +236,7 @@ fun DeviceEditContent(
         UpdateInstallingDialog(
             device = device,
             version = version,
-            onDismiss = actions.onInstallFinished,
+            onDismiss = { _ -> actions.onInstallFinished() },
         )
     }
 }
@@ -240,21 +245,13 @@ fun DeviceEditContent(
 // Private sub-composables
 // ---------------------------------------------------------------------------
 
-/** Top app bar showing the device name and an optional close button. */
+/** Top app bar with an optional close button. */
 @Composable
-fun DeviceEditAppBar(
-    modifier: Modifier = Modifier,
-    device: DeviceWithState,
-    canNavigateBack: Boolean,
-    navigateUp: () -> Unit,
-) {
+fun DeviceEditAppBar(modifier: Modifier = Modifier, canNavigateBack: Boolean, navigateUp: () -> Unit) {
     TopAppBar(
         title = {
             Text(
-                text = stringResource(
-                    R.string.edit_device_with_name,
-                    deviceName(device.device),
-                ),
+                text = stringResource(R.string.edit_device),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -264,7 +261,7 @@ fun DeviceEditAppBar(
             AnimatedVisibility(visible = canNavigateBack) {
                 IconButton(onClick = navigateUp) {
                     Icon(
-                        imageVector = Icons.Filled.Close,
+                        painter = painterResource(R.drawable.baseline_close_24),
                         contentDescription = stringResource(
                             R.string.description_back_button,
                         ),
@@ -275,7 +272,7 @@ fun DeviceEditAppBar(
     )
 }
 
-/** Stable / Beta segmented button row. */
+/** Stable / Beta connected toggle button group. */
 @Composable
 private fun BranchSelector(
     options: List<Pair<Branch, String>>,
@@ -289,15 +286,20 @@ private fun BranchSelector(
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.titleMedium,
         )
-        SingleChoiceSegmentedButtonRow {
+        Row(
+            modifier = Modifier.selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        ) {
             options.forEachIndexed { index, option ->
-                SegmentedButton(
-                    shape = SegmentedButtonDefaults.itemShape(
-                        index = index,
-                        count = options.size,
-                    ),
-                    onClick = { onBranchChange(option.first) },
-                    selected = option.first == selectedBranch,
+                ToggleButton(
+                    checked = option.first == selectedBranch,
+                    onCheckedChange = { checked -> if (checked) onBranchChange(option.first) },
+                    shapes = when (index) {
+                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                        options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                    },
+                    modifier = Modifier.semantics { role = Role.RadioButton },
                 ) {
                     Text(text = option.second)
                 }
@@ -312,6 +314,7 @@ private fun UpdateStatusCard(
     device: DeviceWithState,
     uiState: DeviceEditUiState,
     onCheckForUpdates: () -> Unit,
+    onBrowseVersions: () -> Unit,
     onSeeUpdateDetails: (String) -> Unit,
 ) {
     val isOfflineNoState = !device.isOnline && device.stateInfo == null
@@ -319,7 +322,9 @@ private fun UpdateStatusCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 8.dp),
+            .padding(top = 8.dp)
+            .winterHolidayCardDecoration(seed = 501),
+        colors = holidayCardColors(),
     ) {
         Column(
             modifier = Modifier
@@ -343,34 +348,50 @@ private fun UpdateStatusCard(
                         checkForUpdate = onCheckForUpdates,
                     )
                 }
-            }
-            uiState.repository?.let { repo ->
-                HorizontalDivider(
-                    modifier = Modifier.padding(top = 10.dp, bottom = 6.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant,
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth(),
+                TextButton(
+                    onClick = onBrowseVersions,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
                 ) {
                     Text(
-                        text = stringResource(R.string.update_source),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(end = 8.dp),
-                    )
-                    Text(
-                        text = repo.ownerAndRepo,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                        textAlign = TextAlign.End,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        text = stringResource(R.string.browse_versions),
+                        textAlign = TextAlign.Center,
                     )
                 }
             }
+            uiState.repository?.let { repo ->
+                UpdateSourceFooter(repo)
+            }
         }
+    }
+}
+
+@Composable
+private fun UpdateSourceFooter(repo: Repository) {
+    HorizontalDivider(
+        modifier = Modifier.padding(top = 10.dp, bottom = 6.dp),
+        color = MaterialTheme.colorScheme.outlineVariant,
+    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(
+            text = stringResource(R.string.update_source),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(end = 8.dp),
+        )
+        Text(
+            text = repo.ownerAndRepo,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -408,28 +429,33 @@ private fun DeviceOfflineStatus() {
 @Composable
 private fun CustomNameTextField(device: Device, onValueChange: (String) -> Unit) {
     val deviceName = device.customName
-    var inputText by remember(device.macAddress) { mutableStateOf(TextFieldValue(deviceName)) }
+    val inputState = key(device.macAddress) { rememberTextFieldState(initialText = deviceName) }
+    val currentDeviceName by rememberUpdatedState(deviceName)
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+
     OutlinedTextField(
-        value = inputText,
-        onValueChange = { inputText = it },
+        state = inputState,
         label = { Text(stringResource(R.string.custom_name)) },
         supportingText = {
             Text(stringResource(R.string.leave_this_empty_to_use_the_device_name))
         },
-        singleLine = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 4.dp),
     )
-    LaunchedEffect(device.macAddress, inputText.text) {
-        if (deviceName == inputText.text) return@LaunchedEffect
-        delay(800)
-        onValueChange(inputText.text)
+    LaunchedEffect(device.macAddress, inputState) {
+        snapshotFlow { inputState.text.toString() }
+            .collectLatest { text ->
+                if (currentDeviceName == text) return@collectLatest
+                delay(800)
+                currentOnValueChange(text)
+            }
     }
 }
 
-/** Shows the current version and a "check for update" button. */
+/** Shows the current version and a button to check for updates. */
 @Composable
 private fun NoUpdateAvailable(device: DeviceWithState, isCheckingUpdates: Boolean, checkForUpdate: () -> Unit) {
     Text(
@@ -443,29 +469,31 @@ private fun NoUpdateAvailable(device: DeviceWithState, isCheckingUpdates: Boolea
         ),
         style = MaterialTheme.typography.bodyMedium,
     )
-    OutlinedButton(onClick = checkForUpdate) {
-        val buttonText = if (isCheckingUpdates) {
-            stringResource(R.string.checking_progress_update)
-        } else {
-            stringResource(R.string.check_for_update)
-        }
-        AnimatedContent(
-            targetState = buttonText,
-            transitionSpec = { scaleIn() togetherWith fadeOut() },
-            label = "check_for_update_label",
-        ) {
-            Text(it)
-        }
-        AnimatedVisibility(visible = isCheckingUpdates) {
-            val size = MaterialTheme.typography.titleSmall.lineHeight.value - 4
+    OutlinedButton(
+        onClick = checkForUpdate,
+        enabled = !isCheckingUpdates,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp),
+    ) {
+        if (isCheckingUpdates) {
             CircularProgressIndicator(
                 modifier = Modifier
-                    .padding(start = 10.dp)
-                    .padding(bottom = 2.dp)
-                    .width(size.dp)
-                    .height(size.dp),
+                    .padding(end = 8.dp)
+                    .size(16.dp),
+                strokeWidth = 2.dp,
             )
         }
+        Text(
+            text = stringResource(
+                if (isCheckingUpdates) {
+                    R.string.checking_progress_update
+                } else {
+                    R.string.check_for_update
+                },
+            ),
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -493,13 +521,18 @@ private fun UpdateAvailable(device: DeviceWithState, updateTag: String, seeUpdat
                 ),
                 style = MaterialTheme.typography.bodyMedium,
             )
-            Button(
-                modifier = Modifier.padding(top = 6.dp),
-                onClick = seeUpdateDetails,
-            ) {
-                Text(stringResource(R.string.see_update_details))
-            }
         }
+    }
+    Button(
+        onClick = seeUpdateDetails,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.see_update_details),
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
