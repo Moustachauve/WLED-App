@@ -4,7 +4,6 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - main
       - dev
   pull_request:
     branches:
@@ -12,7 +11,7 @@ on:
       - dev
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -173,7 +172,7 @@ jobs:
         with:
           cache-read-only: ${{ github.event.pull_request.head.repo.fork == true }}
 
-      # PRs skip the device slice to save compile time; pushes to dev/main build both
+      # PRs skip the device slice to save compile time; pushes to dev build both
       # slices in the same Gradle invocation so the device framework is verified without
       # starting a second Gradle daemon. Always debug: release builds run in release.yml.
       - name: Run iOS unit tests & Assemble XCFramework
@@ -361,14 +360,16 @@ jobs:
     name: Run Lint (iOS)
     needs: changes
     if: needs.changes.outputs.ios == 'true'
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      - name: Install SwiftLint
-        run: brew install swiftlint
-
       - name: Run SwiftLint
-        run: swiftlint lint --config iosApp/.swiftlint.yml --strict iosApp
+        run: >-
+          docker run --rm
+          -v "$GITHUB_WORKSPACE:/work"
+          -w /work
+          ghcr.io/realm/swiftlint:0.65.1
+          lint --config iosApp/.swiftlint.yml --strict iosApp
 
