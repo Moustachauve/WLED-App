@@ -1,0 +1,5 @@
+- Thèmes des fêtes avec accents festifs, lumières scintillantes, neige d'hiver et feux d'artifice du Nouvel An.
+- Synchro Sonore (Bêta) : contrôle audio-réactif en direct via UDP en arrière-plan avec choix d'appareils.
+- Navigateur de micrologiciels pour WLED officiel, QuinLED et MoonModules.
+- Widgets compacts 1x1 et changement d'appareil depuis un widget.
+- Refonte visuelle Material 3, défilement plus fluide et correctifs.

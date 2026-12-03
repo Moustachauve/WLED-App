@@ -1,0 +1,5 @@
+- Feiertagsthemen mit festlichen Akzenten, funkelnden Lichtern, Winterschnee und Neujahrsfeuerwerk.
+- Sound Sync (Beta): audioreaktive Steuerung über UDP im Hintergrund mit Zielgeräte-Auswahl.
+- Firmware-Versionsbrowser für offizielle WLED-, QuinLED- und MoonModules-Versionen.
+- Kompakte 1x1-Widgets und Gerätewechsel direkt im Widget.
+- Material 3-Designauffrischung, flüssigeres Scrollen und Fehlerbehebungen.
