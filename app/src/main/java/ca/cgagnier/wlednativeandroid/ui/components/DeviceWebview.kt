@@ -104,6 +104,16 @@ import java.util.Date
 import java.util.Locale
 
 private const val TAG = "ui.components.DeviceWebView"
+internal const val WEBVIEW_USER_AGENT_SUFFIX = "wled-native/1"
+
+internal fun buildWebViewUserAgent(defaultUserAgent: String?): String {
+    val trimmed = defaultUserAgent?.trim().orEmpty()
+    return when {
+        trimmed.isEmpty() -> WEBVIEW_USER_AGENT_SUFFIX
+        trimmed.split(' ').contains(WEBVIEW_USER_AGENT_SUFFIX) -> trimmed
+        else -> "$trimmed $WEBVIEW_USER_AGENT_SUFFIX"
+    }
+}
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -230,6 +240,7 @@ fun DeviceWebView(
 
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
+                            settings.userAgentString = buildWebViewUserAgent(settings.userAgentString)
                         }
                     }
                     webView

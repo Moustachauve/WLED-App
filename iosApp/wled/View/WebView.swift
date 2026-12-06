@@ -9,11 +9,60 @@ struct WebView: UIViewRepresentable {
     @Binding var isLoading: Bool
     let downloadCompleted: (URL) -> Void
 
+    static let userAgentApplicationName = "wled-native/1"
+
+    static func makeConfiguration() -> WKWebViewConfiguration {
+        let configuration = WKWebViewConfiguration()
+        // Append to WebKit's default applicationNameForUserAgent (e.g. "Mobile/15E148")
+        // instead of replacing customUserAgent so WLED's /Mobi/ check still treats iPhones
+        // as mobile while keeping the "wled-native" token expected by integrations like FPP.
+        configuration.applicationNameForUserAgent = [
+            configuration.applicationNameForUserAgent,
+            userAgentApplicationName
+        ]
+        .compactMap { $0 }
+        .filter { !$0.isEmpty }
+        .joined(separator: " ")
+
+        // Match the Enhanced Security process level that iOS 27.2 WebKit automatically swaps
+        // plain-HTTP LAN responses into. Leaving this at .none causes same-document hash
+        // navigations (#Colors, #Effects, #Segments, #Presets) to swap WebContent processes
+        // and trigger a full HTTP GET reload on every tab switch.
+        if #available(iOS 26.4, *) {
+            configuration.defaultWebpagePreferences.securityRestrictionMode = .maximizeCompatibility
+        }
+        return configuration
+    }
+
+    static func shouldReloadCurrentPage(
+        isError: Bool,
+        hasCurrentItem: Bool,
+        currentUrl: URL?,
+        targetUrl: URL?
+    ) -> Bool {
+        guard !isError, hasCurrentItem, let currentUrl, let targetUrl else {
+            return false
+        }
+        return currentUrl.scheme?.lowercased() == targetUrl.scheme?.lowercased()
+            && currentUrl.host?.lowercased() == targetUrl.host?.lowercased()
+            && effectivePort(for: currentUrl) == effectivePort(for: targetUrl)
+    }
+
+    private static func effectivePort(for url: URL) -> Int? {
+        if let port = url.port {
+            return port
+        }
+        switch url.scheme?.lowercased() {
+        case "http": return 80
+        case "https": return 443
+        default: return nil
+        }
+    }
+
     func makeUIView(context: Context) -> WKWebView {
         print("WebView makeUIView")
-        let webView = WKWebView()
+        let webView = WKWebView(frame: .zero, configuration: Self.makeConfiguration())
 
-        webView.customUserAgent = "wled-native/1"
         webView.isOpaque = false
         webView.backgroundColor = UIColor.clear
         webView.uiDelegate = context.coordinator
@@ -33,19 +82,31 @@ struct WebView: UIViewRepresentable {
         }
 
         if reload {
-            if isError || webView.backForwardList.currentItem == nil || webView.url != self.url {
-                if let url = self.url {
-                    context.coordinator.lastLoadedUrl = url
-                    webView.load(URLRequest(url: url))
-                }
-            } else {
-                webView.reload()
-            }
-            DispatchQueue.main.async {
-                isError = false
-                isLoading = true
-                reload = false
-            }
+            performReloadIfNeeded(on: webView, coordinator: context.coordinator)
+        } else {
+            context.coordinator.isReloadPending = false
+        }
+    }
+
+    func performReloadIfNeeded(on webView: WKWebView, coordinator: Coordinator) {
+        guard !coordinator.isReloadPending else { return }
+        coordinator.isReloadPending = true
+        if Self.shouldReloadCurrentPage(
+            isError: isError,
+            hasCurrentItem: webView.backForwardList.currentItem != nil,
+            currentUrl: webView.url,
+            targetUrl: url
+        ) {
+            webView.reload()
+        } else if let url {
+            coordinator.lastLoadedUrl = url
+            webView.load(URLRequest(url: url))
+        }
+        DispatchQueue.main.async {
+            coordinator.isReloadPending = false
+            isError = false
+            isLoading = true
+            reload = false
         }
     }
 
@@ -53,6 +114,12 @@ struct WebView: UIViewRepresentable {
         downloadCompleted(filePathDestination)
     }
 
+    func makeCoordinator() -> Coordinator {
+        Coordinator(self)
+    }
+}
+
+extension WebView {
     @MainActor
     class Coordinator: NSObject, WKUIDelegate, WKNavigationDelegate, WKDownloadDelegate {
         /// WebKit error code (`WebKitErrorFrameLoadInterruptedByPolicyChange`) emitted when a navigation
@@ -61,6 +128,7 @@ struct WebView: UIViewRepresentable {
 
         var parent: WebView
         var lastLoadedUrl: URL?
+        var isReloadPending = false
         private var filePathDestination: URL?
 
         init(_ parent: WebView) {
@@ -291,9 +359,5 @@ struct WebView: UIViewRepresentable {
             return controller
         }
 
-    }
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(self)
     }
 }
