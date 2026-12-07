@@ -22,8 +22,7 @@ object ChangelogLogic {
     private const val DEV_VERSION_KEY = "dev"
     private const val DEFAULT_LANGUAGE_CODE = "en"
     private const val FRONTMATTER_DELIMITER = "---"
-    private const val FRONTMATTER_MINOR_KEY = "minor"
-    private const val UTF8_BOM = "\uFEFF"
+    private val MINOR_FRONTMATTER_REGEX = Regex("""^\s*minor\s*:\s*true\s*$""", RegexOption.IGNORE_CASE)
     private const val MIN_LANGUAGE_CODE_LENGTH = 2
     private const val MAX_LANGUAGE_CODE_LENGTH = 3
     private val DEFAULT_VERSION = "0.0.0".toVersion(strict = false)
@@ -151,20 +150,27 @@ object ChangelogLogic {
         .entries
         .sortedByDescending { (_, files) -> files.first().fileVersion }
         .mapNotNull { (_, filesForVersion) ->
-            val defaultEnglish = defaultEnglishFiles(filesForVersion)
-            val candidates = selectCandidatesByLanguage(filesForVersion, defaultEnglish, normalizedLanguage)
-            val parsedCache = mutableMapOf<String, ParsedChangelog?>()
-            fun readParsed(file: ChangelogFile): ParsedChangelog? = if (file.filename in parsedCache) {
-                parsedCache[file.filename]
-            } else {
-                readContent(file.filename)?.let(::parseFrontmatter).also { parsedCache[file.filename] = it }
+            val defaultEnglish = filesForVersion.filter {
+                it.language == null || it.language == DEFAULT_LANGUAGE_CODE
             }
-
-            val resolved = candidates.firstNotNullOfOrNull { candidate ->
-                readParsed(candidate)?.takeIf { it.content.isNotEmpty() }
+            val localized = if (normalizedLanguage != DEFAULT_LANGUAGE_CODE) {
+                filesForVersion.filter { it.language == normalizedLanguage }
+            } else {
+                emptyList()
+            }
+            val (resolvedFile, resolved) = (localized + defaultEnglish).firstNotNullOfOrNull { candidate ->
+                readContent(candidate.filename)
+                    ?.let(::parseFrontmatter)
+                    ?.takeIf { it.content.isNotEmpty() }
+                    ?.let { candidate to it }
             } ?: return@mapNotNull null
 
-            val isMinor = defaultEnglish.firstNotNullOfOrNull(::readParsed)?.isMinor ?: resolved.isMinor
+            val isMinor = if (resolvedFile in defaultEnglish) {
+                resolved.isMinor
+            } else {
+                defaultEnglish.firstNotNullOfOrNull { readContent(it.filename)?.let(::parseFrontmatter) }?.isMinor
+                    ?: false
+            }
             val representative = filesForVersion.first()
             VersionChangelog(
                 version = if (representative.isDev) DEV_VERSION_KEY else representative.fileVersion.toString(),
@@ -174,47 +180,20 @@ object ChangelogLogic {
             )
         }
 
-    private fun defaultEnglishFiles(filesForVersion: List<ChangelogFile>): List<ChangelogFile> = filesForVersion
-        .filter { it.language == null || it.language == DEFAULT_LANGUAGE_CODE }
-        .sortedBy { it.language != null }
-
-    private fun selectCandidatesByLanguage(
-        filesForVersion: List<ChangelogFile>,
-        defaultEnglish: List<ChangelogFile>,
-        normalizedLanguage: String,
-    ): List<ChangelogFile> {
-        val localized = if (normalizedLanguage != DEFAULT_LANGUAGE_CODE) {
-            filesForVersion.filter { it.language == normalizedLanguage }
-        } else {
-            emptyList()
-        }
-        return localized + defaultEnglish
-    }
-
     private fun parseFrontmatter(raw: String): ParsedChangelog {
-        val withoutBom = raw.removePrefix(UTF8_BOM)
-        val lines = withoutBom.lines()
+        val lines = raw.lines()
         val closingIndex = if (lines.firstOrNull()?.trimEnd(' ', '\t') == FRONTMATTER_DELIMITER) {
             lines.drop(1).indexOfFirst { it.trimEnd(' ', '\t') == FRONTMATTER_DELIMITER }
         } else {
             -1
         }
         if (closingIndex < 0) {
-            return ParsedChangelog(content = withoutBom.trim(), isMinor = false)
+            return ParsedChangelog(content = raw.trim(), isMinor = false)
         }
 
-        val isMinor = lines.subList(1, closingIndex + 1).any(::isMinorFrontmatterLine)
+        val isMinor = lines.subList(1, closingIndex + 1).any(MINOR_FRONTMATTER_REGEX::matches)
         val body = lines.drop(closingIndex + 2).joinToString("\n").trim()
         return ParsedChangelog(content = body, isMinor = isMinor)
-    }
-
-    private fun isMinorFrontmatterLine(line: String): Boolean {
-        val colonIndex = line.indexOf(':')
-        if (colonIndex <= 0) return false
-        val key = line.substring(0, colonIndex).trim()
-        val value = line.substring(colonIndex + 1).trim()
-        return key.equals(FRONTMATTER_MINOR_KEY, ignoreCase = true) &&
-            value.equals("true", ignoreCase = true)
     }
 
     private data class ParsedChangelog(val content: String, val isMinor: Boolean)
