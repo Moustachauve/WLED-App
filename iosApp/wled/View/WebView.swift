@@ -45,18 +45,7 @@ struct WebView: UIViewRepresentable {
         }
         return currentUrl.scheme?.lowercased() == targetUrl.scheme?.lowercased()
             && currentUrl.host?.lowercased() == targetUrl.host?.lowercased()
-            && effectivePort(for: currentUrl) == effectivePort(for: targetUrl)
-    }
-
-    private static func effectivePort(for url: URL) -> Int? {
-        if let port = url.port {
-            return port
-        }
-        switch url.scheme?.lowercased() {
-        case "http": return 80
-        case "https": return 443
-        default: return nil
-        }
+            && currentUrl.port == targetUrl.port
     }
 
     func makeUIView(context: Context) -> WKWebView {

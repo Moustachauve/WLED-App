@@ -48,25 +48,4 @@ class CustomWebViewClientTest {
         assertFalse(state.isError)
         assertEquals(LoadingState.Loading(0.2f), state.loadingState)
     }
-
-    @Test
-    fun `buildWebViewUserAgent appends wled-native token to default user agent`() {
-        val defaultUa =
-            "Mozilla/5.0 (Linux; Android 15; Pixel 9; wv) AppleWebKit/537.36 (KHTML, like Gecko) Mobile Safari/537.36"
-
-        assertEquals("$defaultUa wled-native/1", buildWebViewUserAgent(defaultUa))
-    }
-
-    @Test
-    fun `buildWebViewUserAgent does not duplicate token when already present`() {
-        val existingUa = "Mozilla/5.0 Mobile Safari/537.36 wled-native/1"
-
-        assertEquals(existingUa, buildWebViewUserAgent(existingUa))
-    }
-
-    @Test
-    fun `buildWebViewUserAgent returns token when default user agent is null or blank`() {
-        assertEquals("wled-native/1", buildWebViewUserAgent(null))
-        assertEquals("wled-native/1", buildWebViewUserAgent("   "))
-    }
 }

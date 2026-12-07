@@ -99,8 +99,7 @@ struct WebViewCoordinatorTests {
     @Test(arguments: [
         ("http://192.168.1.50/", "http://192.168.1.50"),
         ("http://192.168.1.50/#Presets", "http://192.168.1.50"),
-        ("http://192.168.1.50/settings", "http://192.168.1.50"),
-        ("http://192.168.1.50:80/", "http://192.168.1.50")
+        ("http://192.168.1.50/settings", "http://192.168.1.50")
     ])
     func shouldReloadCurrentPageReturnsTrueForSameOriginVariations(
         currentUrlString: String,
