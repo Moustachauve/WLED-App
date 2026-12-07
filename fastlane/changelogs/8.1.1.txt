@@ -1,0 +1,2 @@
+- Updated how the app identifies itself when connecting to devices so they can recognize requests from the official WLED app.
+- Small bugfix updates no longer interrupt you with the "What's New" popup on launch and remain available in the full changelog.

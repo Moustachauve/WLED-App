@@ -1,0 +1,2 @@
+- Die Identifizierung der App beim Verbinden mit Geräten wurde aktualisiert, damit Geräte Anfragen der offiziellen WLED-App erkennen können.
+- Kleine Fehlerbehebungs-Updates öffnen beim Start nicht mehr automatisch „Was gibt's Neues“ und bleiben im vollständigen Änderungsprotokoll abrufbar.
