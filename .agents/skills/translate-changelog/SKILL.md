@@ -59,6 +59,7 @@ If the user provides a target release version (e.g., `8.1.0`) and `dev.md` has n
 - **In-App Markdown Formatting Rules (`<version>.<lang>.md`):**
   - Preserve `###` section headings and bullet structure (`- `).
   - Never add `#` top-level version headers (the app renders the version title on the card header).
+  - Do not copy or translate YAML frontmatter (`---\nminor: true\n---`) into `<version>.<lang>.md` or `fastlane/changelogs/<version>*.txt`; the English `<version>.md` is the single source of truth for `minor`.
   - Never add emojis in headings or at the start of list items.
   - Translate the final `### Other Improvements` / `### Other Improvements & Fixes` heading naturally (keep these localized heading prefixes in sync with `OTHER_IMPROVEMENTS_HEADING_REGEX` in `fastlane/Fastfile`):
     - `fr`: `### Autres améliorations` / `### Autres améliorations et correctifs`

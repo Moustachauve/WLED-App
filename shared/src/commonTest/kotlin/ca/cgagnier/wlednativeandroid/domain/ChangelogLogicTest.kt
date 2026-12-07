@@ -173,6 +173,62 @@ class ChangelogLogicTest {
         )
     }
 
+    @Test
+    fun parsesAndStripsMinorFrontmatter() {
+        listOf(
+            Triple("---\nminor: true\n---\n### Fix\nFixed crash", "### Fix\nFixed crash", true),
+            Triple("---\nminor: false\n---\n### Feature\nAdded X", "### Feature\nAdded X", false),
+            Triple("\uFEFF---\r\nMINOR: TRUE\r\n---\r\n\r\nFixed crash\r\n", "Fixed crash", true),
+            Triple("---\nminor: true\nFixed crash", "---\nminor: true\nFixed crash", false),
+            Triple("---\nminor: true\n---\n### A\n\n---\n\n### B", "### A\n\n---\n\n### B", true),
+        ).forEach { (raw, expectedContent, expectedMinor) ->
+            assertEquals(
+                listOf(VersionChangelog("8.0.1", expectedContent, isMinor = expectedMinor)),
+                getChangelogFromMap("8.0.0", "8.0.1", mapOf("8.0.1.md" to raw)),
+            )
+        }
+    }
+
+    @Test
+    fun skipsVersionWhenFileContainsOnlyFrontmatter() {
+        assertTrue(getChangelogFromMap("8.0.0", "8.0.1", mapOf("8.0.1.md" to "---\nminor: true\n---\n")).isEmpty())
+    }
+
+    @Test
+    fun fallsBackToEnglishWhenLocalizedFileContainsOnlyFrontmatter() {
+        val files = mapOf("8.0.1.md" to "---\nminor: true\n---\nEnglish fix", "8.0.1.fr.md" to "---\nminor: true\n---")
+        assertEquals(
+            listOf(VersionChangelog("8.0.1", "English fix", isMinor = true)),
+            getChangelogFromMap("8.0.0", "8.0.1", files, languageCode = "fr"),
+        )
+    }
+
+    @Test
+    fun parsesMinorFrontmatterOnDevChangelog() {
+        assertEquals(
+            listOf(VersionChangelog("dev", "Small fix", isDev = true, isMinor = true)),
+            getChangelogFromMap("8.0.0", "8.0.1-beta.1", mapOf("dev.md" to "---\nminor: true\n---\nSmall fix")),
+        )
+    }
+
+    @Test
+    fun localizedChangelogInheritsMinorFlagFromCanonicalEnglishFile() {
+        val files = mapOf("8.0.1.md" to "---\nminor: true\n---\nEnglish fix", "8.0.1.fr.md" to "Correctif français")
+        assertEquals(
+            listOf(VersionChangelog("8.0.1", "Correctif français", isMinor = true)),
+            getChangelogFromMap("8.0.0", "8.0.1", files, languageCode = "fr"),
+        )
+    }
+
+    @Test
+    fun stripsFrontmatterFromLocalizedFileWhileUsingEnglishMinorFlag() {
+        val files = mapOf("8.0.1.md" to "English release", "8.0.1.fr.md" to "---\nminor: true\n---\nVersion française")
+        assertEquals(
+            listOf(VersionChangelog("8.0.1", "Version française", isMinor = false)),
+            getChangelogFromMap("8.0.0", "8.0.1", files, languageCode = "fr"),
+        )
+    }
+
     private fun getChangelogFromMap(
         lastSeenVersionStr: String,
         currentVersionStr: String,
