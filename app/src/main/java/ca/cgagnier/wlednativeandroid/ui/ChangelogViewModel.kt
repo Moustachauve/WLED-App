@@ -43,10 +43,10 @@ class ChangelogViewModel(
 
         val entries = changelogProvider.getChangelog(lastSeenVersion, currentVersion)
 
-        if (entries.isNotEmpty()) {
+        if (entries.any { !it.isMinor }) {
             _changelogs.value = entries
         } else {
-            // No changelogs to show, but version has changed, save logic so we don't check again.
+            // No non-minor changelogs to show; save version so we don't check again.
             userPreferencesRepository.updateLastChangelogVersionSeen(currentVersion)
         }
     }

@@ -28,7 +28,7 @@ struct ChangelogViewModelTests {
 
     @Test func checkChangelogSavesVersionWithoutShowingOnFirstInstall() async throws {
         let provider = StubChangelogProvider(
-            result: [VersionChangelog(version: "7.0.1", content: "New features", isDev: false)]
+            result: [VersionChangelog(version: "7.0.1", content: "New features", isDev: false, isMinor: false)]
         )
         let viewModel = ChangelogViewModel(
             database: database,
@@ -46,7 +46,7 @@ struct ChangelogViewModelTests {
     @Test func checkChangelogDoesNotPresentWhenLastSeenEqualsCurrentVersion() async throws {
         try await database.userPreferencesRepository.updateLastChangelogVersionSeen(version: "7.0.1")
         let provider = StubChangelogProvider(
-            result: [VersionChangelog(version: "7.0.1", content: "New features", isDev: false)]
+            result: [VersionChangelog(version: "7.0.1", content: "New features", isDev: false, isMinor: false)]
         )
         let viewModel = ChangelogViewModel(
             database: database,
@@ -79,7 +79,7 @@ struct ChangelogViewModelTests {
     @Test func checkChangelogPresentsContentWhenUpgradingVersion() async throws {
         try await database.userPreferencesRepository.updateLastChangelogVersionSeen(version: "7.0.0")
         let provider = StubChangelogProvider(
-            result: [VersionChangelog(version: "7.0.1", content: "### Feature A", isDev: false)]
+            result: [VersionChangelog(version: "7.0.1", content: "### Feature A", isDev: false, isMinor: false)]
         )
         let viewModel = ChangelogViewModel(
             database: database,
@@ -98,7 +98,7 @@ struct ChangelogViewModelTests {
     @Test func dismissClearsContentAndPersistsCurrentVersion() async throws {
         try await database.userPreferencesRepository.updateLastChangelogVersionSeen(version: "7.0.0")
         let provider = StubChangelogProvider(
-            result: [VersionChangelog(version: "7.0.1", content: "### Feature A", isDev: false)]
+            result: [VersionChangelog(version: "7.0.1", content: "### Feature A", isDev: false, isMinor: false)]
         )
         let viewModel = ChangelogViewModel(
             database: database,
@@ -116,8 +116,8 @@ struct ChangelogViewModelTests {
     @Test func showAllChangelogsLoadsAllVersionsUpToCurrent() {
         let provider = StubChangelogProvider(
             result: [
-                VersionChangelog(version: "7.0.1", content: "Patch 7.0.1", isDev: false),
-                VersionChangelog(version: "7.0.0", content: "Initial 7.0", isDev: false)
+                VersionChangelog(version: "7.0.1", content: "Patch 7.0.1", isDev: false, isMinor: false),
+                VersionChangelog(version: "7.0.0", content: "Initial 7.0", isDev: false, isMinor: false)
             ]
         )
         let viewModel = ChangelogViewModel(
@@ -132,6 +132,56 @@ struct ChangelogViewModelTests {
         #expect(provider.recordedCalls.count == 1)
         #expect(provider.recordedCalls.first?.lastSeenVersion == "0.0.0")
         #expect(provider.recordedCalls.first?.currentVersion == "7.0.1")
+    }
+
+    @Test(arguments: [
+        ["8.0.1"],
+        ["8.0.2", "8.0.1"]
+    ])
+    func checkChangelogSuppressesMinorOnlyUpdatesAndSavesVersion(versions: [String]) async throws {
+        try await database.userPreferencesRepository.updateLastChangelogVersionSeen(version: "8.0.0")
+        let entries = versions.map { VersionChangelog(version: $0, content: "Fix", isDev: false, isMinor: true) }
+        let viewModel = ChangelogViewModel(
+            database: database,
+            changelogProvider: StubChangelogProvider(result: entries),
+            currentVersion: versions[0]
+        )
+
+        await viewModel.checkChangelog()
+
+        #expect(viewModel.changelogs.isEmpty)
+        #expect(await readStoredVersion() == versions[0])
+    }
+
+    @Test func checkChangelogPresentsAllEntriesWhenMinorMixedWithNonMinor() async throws {
+        try await database.userPreferencesRepository.updateLastChangelogVersionSeen(version: "8.0.0")
+        let entries = [
+            VersionChangelog(version: "8.1.1", content: "Hotfix", isDev: false, isMinor: true),
+            VersionChangelog(version: "8.1.0", content: "Feature", isDev: false, isMinor: false)
+        ]
+        let viewModel = ChangelogViewModel(
+            database: database,
+            changelogProvider: StubChangelogProvider(result: entries),
+            currentVersion: "8.1.1"
+        )
+
+        await viewModel.checkChangelog()
+
+        #expect(viewModel.changelogs.map(\.version) == ["8.1.1", "8.1.0"])
+        #expect(await readStoredVersion() == "8.0.0")
+    }
+
+    @Test func showAllChangelogsIncludesMinorUpdates() {
+        let entries = [VersionChangelog(version: "8.0.1", content: "Fix", isDev: false, isMinor: true)]
+        let viewModel = ChangelogViewModel(
+            database: database,
+            changelogProvider: StubChangelogProvider(result: entries),
+            currentVersion: "8.0.1"
+        )
+
+        viewModel.showAllChangelogs()
+
+        #expect(viewModel.changelogs.map(\.version) == ["8.0.1"])
     }
 
     private func readStoredVersion() async -> String? {
@@ -174,7 +224,7 @@ struct ChangelogViewModelTests {
 
         let entries = provider.getChangelog(lastSeenVersion: "7.0.0", currentVersion: "8.0.0")
 
-        #expect(entries == [VersionChangelog(version: "8.0.0", content: expectedContent, isDev: false)])
+        #expect(entries == [VersionChangelog(version: "8.0.0", content: expectedContent, isDev: false, isMinor: false)])
     }
 
     @Test func bundleChangelogProviderSkipsUnreadableFile() {

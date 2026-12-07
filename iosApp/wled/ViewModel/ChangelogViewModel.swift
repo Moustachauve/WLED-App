@@ -44,7 +44,7 @@ final class ChangelogViewModel {
             lastSeenVersion: lastSeenVersion,
             currentVersion: currentVersion
         )
-        if !entries.isEmpty {
+        if entries.contains(where: { !$0.isMinor }) {
             changelogs = entries
         } else {
             await saveLastSeenVersion(currentVersion)
