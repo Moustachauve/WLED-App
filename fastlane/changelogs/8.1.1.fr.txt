@@ -1,0 +1,2 @@
+- Mise à jour de la façon dont l'application s'identifie lors de la connexion aux appareils afin qu'ils reconnaissent les requêtes de l'application officielle WLED.
+- Les petites mises à jour correctives n'ouvrent plus automatiquement la fenêtre « Nouveautés » au démarrage et restent accessibles dans l'historique complet.

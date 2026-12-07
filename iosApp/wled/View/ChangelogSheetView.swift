@@ -246,7 +246,8 @@ private extension View {
                 ### To the Moon and Beyond!
                 Added over-the-air (`OTA`) firmware update support for **QuinLED** and **MoonModules** boards.
                 """,
-                isDev: true
+                isDev: true,
+                isMinor: false
             ),
             VersionChangelog(
                 version: "7.1.0",
@@ -261,7 +262,8 @@ private extension View {
                 - Faster device list filtering, sorting, and *real-time* state updates.
                 - Added over-the-air (`OTA`) update support for devices running `WLED 0.16.0` and newer.
                 """,
-                isDev: false
+                isDev: false,
+                isMinor: false
             )
         ],
         onDismiss: {}

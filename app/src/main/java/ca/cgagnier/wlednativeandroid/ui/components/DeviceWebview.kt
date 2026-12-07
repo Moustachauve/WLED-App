@@ -230,6 +230,7 @@ fun DeviceWebView(
 
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
+                            settings.userAgentString = "${settings.userAgentString} wled-native/1"
                         }
                     }
                     webView

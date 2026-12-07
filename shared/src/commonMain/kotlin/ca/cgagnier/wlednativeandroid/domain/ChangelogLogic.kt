@@ -8,7 +8,12 @@ import io.github.z4kn4fein.semver.Version as SemVersion
 private const val TAG = "ChangelogLogic"
 private val logger = Logger.withTag(TAG)
 
-data class VersionChangelog(val version: String, val content: String, val isDev: Boolean = false)
+data class VersionChangelog(
+    val version: String,
+    val content: String,
+    val isDev: Boolean = false,
+    val isMinor: Boolean = false,
+)
 
 class ChangelogSource(val listFilenames: () -> List<String>, val readContent: (filename: String) -> String?)
 
@@ -16,6 +21,8 @@ object ChangelogLogic {
     private const val MARKDOWN_EXTENSION = ".md"
     private const val DEV_VERSION_KEY = "dev"
     private const val DEFAULT_LANGUAGE_CODE = "en"
+    private const val FRONTMATTER_DELIMITER = "---"
+    private val MINOR_FRONTMATTER_REGEX = Regex("""^\s*minor\s*:\s*true\s*$""", RegexOption.IGNORE_CASE)
     private const val MIN_LANGUAGE_CODE_LENGTH = 2
     private const val MAX_LANGUAGE_CODE_LENGTH = 3
     private val DEFAULT_VERSION = "0.0.0".toVersion(strict = false)
@@ -143,33 +150,53 @@ object ChangelogLogic {
         .entries
         .sortedByDescending { (_, files) -> files.first().fileVersion }
         .mapNotNull { (_, filesForVersion) ->
-            val candidates = selectCandidatesByLanguage(filesForVersion, normalizedLanguage)
-            val resolvedContent = candidates.firstNotNullOfOrNull { candidate ->
-                readContent(candidate.filename)?.trim()?.takeIf { it.isNotEmpty() }
+            val defaultEnglish = filesForVersion.filter {
+                it.language == null || it.language == DEFAULT_LANGUAGE_CODE
+            }
+            val localized = if (normalizedLanguage != DEFAULT_LANGUAGE_CODE) {
+                filesForVersion.filter { it.language == normalizedLanguage }
+            } else {
+                emptyList()
+            }
+            val (resolvedFile, resolved) = (localized + defaultEnglish).firstNotNullOfOrNull { candidate ->
+                readContent(candidate.filename)
+                    ?.let(::parseFrontmatter)
+                    ?.takeIf { it.content.isNotEmpty() }
+                    ?.let { candidate to it }
             } ?: return@mapNotNull null
 
+            val isMinor = if (resolvedFile in defaultEnglish) {
+                resolved.isMinor
+            } else {
+                defaultEnglish.firstNotNullOfOrNull { readContent(it.filename)?.let(::parseFrontmatter) }?.isMinor
+                    ?: false
+            }
             val representative = filesForVersion.first()
             VersionChangelog(
                 version = if (representative.isDev) DEV_VERSION_KEY else representative.fileVersion.toString(),
-                content = resolvedContent,
+                content = resolved.content,
                 isDev = representative.isDev,
+                isMinor = isMinor,
             )
         }
 
-    private fun selectCandidatesByLanguage(
-        filesForVersion: List<ChangelogFile>,
-        normalizedLanguage: String,
-    ): List<ChangelogFile> {
-        val localized = if (normalizedLanguage != DEFAULT_LANGUAGE_CODE) {
-            filesForVersion.filter { it.language == normalizedLanguage }
+    private fun parseFrontmatter(raw: String): ParsedChangelog {
+        val lines = raw.lines()
+        val closingIndex = if (lines.firstOrNull()?.trimEnd(' ', '\t') == FRONTMATTER_DELIMITER) {
+            lines.drop(1).indexOfFirst { it.trimEnd(' ', '\t') == FRONTMATTER_DELIMITER }
         } else {
-            emptyList()
+            -1
         }
-        val defaultEnglish = filesForVersion.filter {
-            it.language == null || it.language == DEFAULT_LANGUAGE_CODE
+        if (closingIndex < 0) {
+            return ParsedChangelog(content = raw.trim(), isMinor = false)
         }
-        return localized + defaultEnglish
+
+        val isMinor = lines.subList(1, closingIndex + 1).any(MINOR_FRONTMATTER_REGEX::matches)
+        val body = lines.drop(closingIndex + 2).joinToString("\n").trim()
+        return ParsedChangelog(content = body, isMinor = isMinor)
     }
+
+    private data class ParsedChangelog(val content: String, val isMinor: Boolean)
 
     private data class ChangelogFile(
         val fileVersion: SemVersion,

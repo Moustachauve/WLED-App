@@ -10,6 +10,13 @@ This directory contains markdown versions of the iOS "What's New" release notes.
 4. Group minor features, small tweaks, and bug fixes at the bottom under `### Other Improvements` (or `### Other Improvements & Fixes` when bug fixes are included) using plain bullet points.
 5. Do not use emojis in headings or at the beginning of list items.
 6. Keep the latest changelog up to date with your changes when creating a new PR (and also update `app/src/main/assets/changelog/dev.md` if the change applies to Android as well).
+7. To mark a minor/patch release so it does not auto-open the "What's New" sheet on launch (while still showing in the full changelog and alongside non-minor updates when upgrading across multiple versions), add YAML frontmatter at the top of the canonical English `<version>.md` (or `dev.md`):
+   ```markdown
+   ---
+   minor: true
+   ---
+   ```
+   Do not duplicate frontmatter in translated `<version>.<lang>.md` files; the English file is the single source of truth.
 
 ## Development Changelog
 

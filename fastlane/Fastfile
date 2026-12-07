@@ -81,8 +81,9 @@ end
 # prioritizing major `###` feature sections before `### Other Improvements` bullets so release notes
 # are not cut off mid-sentence.
 def summarize_markdown_changelog(raw_markdown, max_length: nil)
+  body = raw_markdown.sub(/\A---[ \t]*\r?\n(?:.*?\r?\n)?---[ \t]*(?:\r?\n|\z)/m, "").strip
   plain_text = strip_inline_markdown(
-    raw_markdown.gsub(/^###+\s+(.+)$/) { format_heading_prefix(Regexp.last_match(1)) }
+    body.gsub(/^###+\s+(.+)$/) { format_heading_prefix(Regexp.last_match(1)) }
   )
 
   return plain_text if max_length.nil? || plain_text.length <= max_length
@@ -113,7 +114,7 @@ def summarize_markdown_changelog(raw_markdown, max_length: nil)
     end
   end
 
-  raw_markdown.each_line do |raw_line|
+  body.each_line do |raw_line|
     line = raw_line.strip
     next if line.empty?
 
