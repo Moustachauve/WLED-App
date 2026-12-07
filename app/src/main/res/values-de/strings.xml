@@ -99,7 +99,14 @@
     <string name="device_error_title">Das ausgewählte Gerät konnte nicht erreicht werden</string>
     <string name="device_error_message">Stellen Sie sicher, dass es angeschlossen und mit dem Netzwerk verbunden ist</string>
     <string name="retry_connection">Verbindung erneut versuchen</string>
-    <string name="download_completed">Download abgeschlossen</string>
+    <string name="download_file_title">Datei herunterladen?</string>
+    <string name="download_file_name_label">Name</string>
+    <string name="download_action">Herunterladen</string>
+    <string name="download_choose_folder">Download-Ordner wählen</string>
+    <string name="download_reset_folder">Auf Downloads-Ordner zurücksetzen</string>
+    <string name="download_saved_to">%1$s in %2$s gespeichert</string>
+    <string name="download_unable_to_share">Datei konnte nicht geteilt werden</string>
+    <string name="share">Teilen</string>
     <string name="download_scheme_not_supported">Download für Schema nicht unterstützt: %1$s</string>
     <string name="download_failed">Download fehlgeschlagen: %1$s</string>
     <string name="download_not_supported_old_android">Diese Funktion erfordert Android 10 oder neuer</string>
@@ -107,7 +114,6 @@
     <string name="error_saving_file">Fehler beim Speichern der Datei</string>
     <string name="invalid_data_uri">Ungültiges Data-URI-Format</string>
     <string name="non_base64_not_supported">Nicht-Base64 Data-URIs werden nicht unterstützt</string>
-    <string name="open">Öffnen</string>
     <string name="dismiss">Schließen</string>
     <string name="some_devices_hidden">Einige deiner Geräte sind verborgen</string>
     <string name="widget_single_device_name">Einzelgerät</string>

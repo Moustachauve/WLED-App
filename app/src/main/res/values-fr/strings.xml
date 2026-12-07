@@ -98,7 +98,14 @@
     <string name="device_error_title">Impossible de joindre l\'appareil sélectionné</string>
     <string name="device_error_message">Assurez-vous qu\'il est branché et connecté au réseau</string>
     <string name="retry_connection">Réessayer</string>
-    <string name="download_completed">Téléchargement terminé</string>
+    <string name="download_file_title">Télécharger le fichier ?</string>
+    <string name="download_file_name_label">Nom</string>
+    <string name="download_action">Télécharger</string>
+    <string name="download_choose_folder">Choisir le dossier de téléchargement</string>
+    <string name="download_reset_folder">Réinitialiser vers le dossier Téléchargements</string>
+    <string name="download_saved_to">%1$s enregistré dans %2$s</string>
+    <string name="download_unable_to_share">Impossible de partager le fichier</string>
+    <string name="share">Partager</string>
     <string name="download_scheme_not_supported">Téléchargement non pris en charge pour le protocole : %1$s</string>
     <string name="download_failed">Échec du téléchargement : %1$s</string>
     <string name="download_not_supported_old_android">Cette fonctionnalité nécessite Android 10 ou plus récent</string>
@@ -106,7 +113,6 @@
     <string name="error_saving_file">Erreur lors de l\'enregistrement du fichier</string>
     <string name="invalid_data_uri">Format d\'URI de données invalide</string>
     <string name="non_base64_not_supported">Les URI de données non-Base64 ne sont pas prises en charge</string>
-    <string name="open">Ouvrir</string>
     <string name="dismiss">Fermer</string>
     <string name="some_devices_hidden">Vous avez des appareils cachés</string>
 
