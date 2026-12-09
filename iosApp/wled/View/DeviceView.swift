@@ -1,5 +1,6 @@
 import SwiftUI
 import Shared
+import UniformTypeIdentifiers
 
 private typealias State = SwiftUI.State
 
@@ -22,7 +23,13 @@ struct DeviceView: View {
     var device: DeviceWithState
     var database: AppDatabase = .shared
 
-    @State var showDownloadFinished = false
+    @State private var activeExport: ExportableDownload?
+    @State private var pendingExports: [ExportableDownload] = []
+    @State private var isExportingDownload = false
+    @State private var savedToast: SavedDownloadToast?
+    @State private var pendingErrorMessage: String?
+    @State private var isShowingDownloadError = false
+    @State private var downloadErrorMessage = ""
     @State var shouldWebViewRefresh = false
     @State private var isWebViewError = false
     @State private var isWebViewLoading = false
@@ -34,19 +41,10 @@ struct DeviceView: View {
                     url: getDeviceAddress(),
                     reload: $shouldWebViewRefresh,
                     isError: $isWebViewError,
-                    isLoading: $isWebViewLoading
-                ) { _ in
-                    withAnimation {
-                        showDownloadFinished = true
-                    }
-                    Task {
-                        try? await Task.sleep(for: .seconds(3))
-                        guard !Task.isCancelled else { return }
-                        withAnimation {
-                            showDownloadFinished = false
-                        }
-                    }
-                }
+                    isLoading: $isWebViewLoading,
+                    downloadCompleted: handleDownloadCompleted,
+                    downloadFailed: showDownloadError
+                )
                 .opacity(isWebViewError ? 0 : 1)
                 .accessibilityHidden(isWebViewError)
                 .overlay(alignment: .top) {
@@ -60,16 +58,27 @@ struct DeviceView: View {
                 DeviceErrorView(onRetry: refreshWebView)
             }
 
-            if showDownloadFinished {
+            if let savedToast {
                 VStack {
                     Spacer()
-                    Label("Download Completed", systemImage: "checkmark.circle.fill")
-                        .font(.title3)
+                    Label("Saved \(savedToast.filename)", systemImage: "checkmark.circle.fill")
+                        .font(.callout.weight(.medium))
+                        .lineLimit(2)
+                        .multilineTextAlignment(.center)
                         .adaptiveToastSurface()
+                        .padding(.horizontal)
                         .padding(.bottom)
                 }
                 .transition(.move(edge: .bottom).combined(with: .opacity))
+                .allowsHitTesting(false)
                 .zIndex(1) // Ensures it stays on top during transition
+                .task(id: savedToast.id) {
+                    try? await Task.sleep(for: .seconds(4))
+                    guard !Task.isCancelled else { return }
+                    withAnimation {
+                        self.savedToast = nil
+                    }
+                }
             }
         }
         .navigationTitle(device.device.displayName)
@@ -97,6 +106,31 @@ struct DeviceView: View {
         .onChange(of: device.device.address) {
             isWebViewError = false
         }
+        .fileExporter(
+            isPresented: $isExportingDownload,
+            item: activeExport,
+            contentTypes: [.data],
+            defaultFilename: activeExport?.suggestedFilename
+        ) { result in
+            clearActiveExport()
+            switch result {
+            case .success(let savedURL):
+                withAnimation {
+                    savedToast = SavedDownloadToast(filename: savedURL.lastPathComponent)
+                }
+            case .failure(let error):
+                pendingErrorMessage = error.localizedDescription
+            }
+        } onCancellation: {
+            clearActiveExport()
+        }
+        .alert("Download failed", isPresented: $isShowingDownloadError) {
+        } message: {
+            Text(downloadErrorMessage)
+        }
+        .onChange(of: isExportingDownload) { presentNextDownloadPrompt() }
+        .onChange(of: activeExport) { presentNextDownloadPrompt() }
+        .onChange(of: isShowingDownloadError) { presentNextDownloadPrompt() }
         .toolbar { toolbar }
     }
 
@@ -120,6 +154,36 @@ struct DeviceView: View {
         shouldWebViewRefresh = true
     }
 
+    private func handleDownloadCompleted(_ fileURL: URL) {
+        pendingExports.append(ExportableDownload(fileURL: fileURL))
+        presentNextDownloadPrompt()
+    }
+
+    private func clearActiveExport() {
+        guard let activeExport else { return }
+        ExportableDownload.removeTemporaryContainer(for: activeExport.fileURL)
+        self.activeExport = nil
+    }
+
+    private func presentNextDownloadPrompt() {
+        guard !isExportingDownload, activeExport == nil, !isShowingDownloadError else {
+            return
+        }
+        if let message = pendingErrorMessage {
+            pendingErrorMessage = nil
+            downloadErrorMessage = message
+            isShowingDownloadError = true
+        } else if !pendingExports.isEmpty {
+            activeExport = pendingExports.removeFirst()
+            isExportingDownload = true
+        }
+    }
+
+    private func showDownloadError(_ error: Error) {
+        pendingErrorMessage = error.localizedDescription
+        presentNextDownloadPrompt()
+    }
+
     func getDeviceAddress() -> URL? {
         let deviceAddress = device.device.address
         guard let url = URL(string: "http://\(deviceAddress)") else {
@@ -131,6 +195,11 @@ struct DeviceView: View {
     func getToolbarBadgeCount() -> Int {
         return device.hasUpdateAvailable ? 1 : 0
     }
+}
+
+private struct SavedDownloadToast {
+    let id = UUID()
+    let filename: String
 }
 
 private struct IndeterminateProgressBar: View {
