@@ -8,6 +8,7 @@ struct WebView: UIViewRepresentable {
     @Binding var isError: Bool
     @Binding var isLoading: Bool
     let downloadCompleted: (URL) -> Void
+    var downloadFailed: (Error) -> Void = { _ in }
 
     static let userAgentApplicationName = "wled-native/1"
 
@@ -99,10 +100,6 @@ struct WebView: UIViewRepresentable {
         }
     }
 
-    func onDownloadCompleted(_ filePathDestination: URL) {
-        downloadCompleted(filePathDestination)
-    }
-
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
     }
@@ -118,7 +115,7 @@ extension WebView {
         var parent: WebView
         var lastLoadedUrl: URL?
         var isReloadPending = false
-        private var filePathDestination: URL?
+        private var downloadDestinations: [ObjectIdentifier: URL] = [:]
 
         init(_ parent: WebView) {
             self.parent = parent
@@ -172,9 +169,13 @@ extension WebView {
         }
 
         func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping @MainActor @Sendable (URL?) -> Void) {
-            filePathDestination = getDownloadPath(suggestedFilename as NSString)
-            Task { @MainActor in
-                completionHandler(filePathDestination)
+            do {
+                let destination = try ExportableDownload.makeTemporaryDownloadURL(suggestedFilename: suggestedFilename)
+                downloadDestinations[ObjectIdentifier(download)] = destination
+                completionHandler(destination)
+            } catch {
+                completionHandler(nil)
+                parent.downloadFailed(error)
             }
         }
 
@@ -186,8 +187,15 @@ extension WebView {
             download.delegate = self
         }
 
-        func download(_ download: WKDownload, didFailWithError: Error, resumeData: Data?) {
-            print("Failed to download: \(didFailWithError)")
+        func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
+            if let destination = downloadDestinations.removeValue(forKey: ObjectIdentifier(download)) {
+                ExportableDownload.removeTemporaryContainer(for: destination)
+            }
+            let nsError = error as NSError
+            guard !(nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled) else {
+                return
+            }
+            parent.downloadFailed(error)
         }
 
         func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
@@ -199,41 +207,10 @@ extension WebView {
         }
 
         func downloadDidFinish(_ download: WKDownload) {
-            guard let filePathDestination = filePathDestination else {
+            guard let destination = downloadDestinations.removeValue(forKey: ObjectIdentifier(download)) else {
                 return
             }
-            parent.onDownloadCompleted(filePathDestination)
-            cleanUp()
-        }
-
-        private func getDownloadPath(_ suggestedFilename: NSString, _ counter: Int = 0) -> URL? {
-            do {
-                guard let downloadDirectory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else {
-                    print("no document path")
-                    return nil
-                }
-                try FileManager.default.createDirectory(at: downloadDirectory, withIntermediateDirectories: true)
-
-                // Add "(x)" in case the file already exists
-                let pathExtension = suggestedFilename.pathExtension
-                let pathPrefix = suggestedFilename.deletingPathExtension
-                let counterSuffix = counter > 0 ? "(\(counter))" : ""
-                let fileName = "\(pathPrefix)\(counterSuffix).\(pathExtension)"
-
-                let path = downloadDirectory.appendingPathComponent(fileName)
-                if FileManager.default.fileExists(atPath: path.path) {
-                    return getDownloadPath(suggestedFilename, counter + 1)
-                }
-
-                return path
-            } catch {
-                print(error)
-                return nil
-            }
-        }
-
-        private func cleanUp() {
-            filePathDestination = nil
+            parent.downloadCompleted(destination)
         }
 
         // MARK: - WKUIDelegate JavaScript Alerts (Async)
