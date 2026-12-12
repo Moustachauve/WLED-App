@@ -100,7 +100,14 @@
     <string name="device_error_message">Make sure it is plugged in and connected to the network</string>
     <string name="retry_connection">Retry Connection</string>
     <string name="downloading_file">Downloading %1$s…</string>
-    <string name="download_completed">Download complete</string>
+    <string name="download_file_title">Download file?</string>
+    <string name="download_file_name_label">Name</string>
+    <string name="download_action">Download</string>
+    <string name="download_choose_folder">Choose download folder</string>
+    <string name="download_reset_folder">Reset to Downloads folder</string>
+    <string name="download_saved_to">Saved %1$s to %2$s</string>
+    <string name="download_unable_to_share">Unable to share file</string>
+    <string name="share">Share</string>
     <string name="download_scheme_not_supported">Download not supported for scheme: %1$s</string>
     <string name="download_failed">Download failed: %1$s</string>
     <string name="download_not_supported_old_android">This download feature requires Android 10 or newer</string>
@@ -108,7 +115,6 @@
     <string name="error_saving_file">Error saving file</string>
     <string name="invalid_data_uri">Invalid data URI format</string>
     <string name="non_base64_not_supported">Non-base64 data URIs are not currently supported</string>
-    <string name="open">Open</string>
     <string name="dismiss">Dismiss</string>
     <string name="some_devices_hidden">Some of your devices are hidden</string>
     <string name="widget_single_device_name">Single Device</string>
