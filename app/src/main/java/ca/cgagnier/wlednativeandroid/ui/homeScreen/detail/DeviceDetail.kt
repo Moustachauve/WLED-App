@@ -1,7 +1,12 @@
 package ca.cgagnier.wlednativeandroid.ui.homeScreen.detail
 
 import android.annotation.SuppressLint
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -89,7 +94,18 @@ fun DeviceDetailAppBar(
 ) {
     TopAppBar(
         title = {
-            DeviceInfoTwoRows(device = device, nameMaxLines = 1)
+            AnimatedContent(
+                targetState = device,
+                contentKey = { it.device.macAddress },
+                transitionSpec = {
+                    fadeIn(tween(durationMillis = 180, delayMillis = 60))
+                        .togetherWith(fadeOut(tween(durationMillis = 90)))
+                        .using(sizeTransform = null)
+                },
+                label = "DeviceDetailTitleSwitch",
+            ) { targetDevice ->
+                DeviceInfoTwoRows(device = targetDevice, nameMaxLines = 1)
+            }
         },
         navigationIcon = {
             AnimatedVisibility(visible = canNavigateBack) {

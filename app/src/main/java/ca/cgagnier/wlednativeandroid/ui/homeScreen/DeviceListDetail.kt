@@ -316,6 +316,7 @@ private fun createDevicePaneEntryProvider(
         }
     }
     entry<DeviceEditPaneKey>(
+        clazzContentKey = { "DeviceEditPane" },
         metadata = ListDetailSceneStrategy.extraPane() +
             ListDetailSceneStrategy.preferredPaneSize(width = EXTRA_PANE_PREFERRED_WIDTH),
     ) { key ->
@@ -326,7 +327,7 @@ private fun createDevicePaneEntryProvider(
                 device = device,
                 canNavigateBack = true,
                 navigateUp = { paneBackStack.closeDeviceEdit() },
-                onBrowseVersions = { currentPaneData.openFirmwareBrowser(device.device.macAddress) },
+                onBrowseVersions = { macAddress -> currentPaneData.openFirmwareBrowser(macAddress) },
             )
         }
     }
