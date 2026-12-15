@@ -216,28 +216,11 @@ private fun DeviceListDetailPanes(
     val detailWidthTracker = remember { PaneWidthTracker() }
     val paneDataState = rememberUpdatedState(paneData)
     val isEditOpen = paneBackStack.lastOrNull() is DeviceEditPaneKey
-    val directive = rememberDeviceScaffoldDirective(isEditOpen = isEditOpen)
-    val isDetailExtraTwoPane = isEditOpen && directive.maxHorizontalPartitions == 2
-    val activeWidthTracker = if (isDetailExtraTwoPane) detailWidthTracker else listWidthTracker
-    val paneExpansionState = rememberClampedPaneExpansionState(
-        widthTracker = activeWidthTracker,
-        expansionKeyProvider = if (isDetailExtraTwoPane) DETAIL_EXTRA_EXPANSION_KEY else LIST_DETAIL_EXPANSION_KEY,
+    val listDetailStrategy = rememberDeviceListDetailStrategy(
+        isEditOpen = isEditOpen,
         scaffoldWidthPx = scaffoldWidthPx,
-        canResizeTwoPane = directive.maxHorizontalPartitions == 2,
-    )
-    val dragHandle: @Composable ThreePaneScaffoldScope.(PaneExpansionState) -> Unit = remember {
-        { state -> PaneResizeDragHandle(paneExpansionState = state) }
-    }
-    val listDetailStrategy = rememberListDetailSceneStrategy<NavKey>(
-        shouldHandleSinglePaneLayout = true,
-        backNavigationBehavior = if (isEditOpen) {
-            BackNavigationBehavior.PopUntilCurrentDestinationChange
-        } else {
-            BackNavigationBehavior.PopUntilScaffoldValueChange
-        },
-        directive = directive,
-        paneExpansionState = paneExpansionState,
-        paneExpansionDragHandle = dragHandle,
+        listWidthTracker = listWidthTracker,
+        detailWidthTracker = detailWidthTracker,
     )
     val listPreferredWidth = listWidthTracker.userResizedWidthPx
         ?.let { resizedPx -> with(density) { resizedPx.toDp() } }
@@ -287,7 +270,7 @@ private fun createDevicePaneEntryProvider(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .onSizeChanged { listWidthTracker.firstPaneWidthPx = it.width },
+                .onSizeChanged { listWidthTracker.onPaneMeasured(it.width) },
         ) {
             DeviceList(
                 selectedDevice = currentPaneData.selectedDevice,
@@ -306,7 +289,7 @@ private fun createDevicePaneEntryProvider(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .onSizeChanged { detailWidthTracker.firstPaneWidthPx = it.width },
+                .onSizeChanged { detailWidthTracker.onPaneMeasured(it.width) },
         ) {
             DeviceDetailPaneEntry(
                 macAddress = key.macAddress,
@@ -495,6 +478,40 @@ private fun DrawerSheetContent(
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
+private fun rememberDeviceListDetailStrategy(
+    isEditOpen: Boolean,
+    scaffoldWidthPx: Int,
+    listWidthTracker: PaneWidthTracker,
+    detailWidthTracker: PaneWidthTracker,
+): ListDetailSceneStrategy<NavKey> {
+    val directive = rememberDeviceScaffoldDirective(isEditOpen = isEditOpen)
+    val isTwoPane = directive.maxHorizontalPartitions == 2
+    val isDetailExtraTwoPane = isEditOpen && isTwoPane
+    listWidthTracker.trackMeasuredWidth = isTwoPane && !isEditOpen
+    detailWidthTracker.trackMeasuredWidth = isDetailExtraTwoPane
+    val paneExpansionState = rememberClampedPaneExpansionState(
+        widthTracker = if (isDetailExtraTwoPane) detailWidthTracker else listWidthTracker,
+        expansionKeyProvider = if (isDetailExtraTwoPane) DETAIL_EXTRA_EXPANSION_KEY else LIST_DETAIL_EXPANSION_KEY,
+        scaffoldWidthPx = scaffoldWidthPx,
+        canResizeTwoPane = isTwoPane,
+    )
+    val dragHandle: @Composable ThreePaneScaffoldScope.(PaneExpansionState) -> Unit = remember {
+        { state -> PaneResizeDragHandle(paneExpansionState = state) }
+    }
+    return rememberListDetailSceneStrategy(
+        backNavigationBehavior = if (isEditOpen) {
+            BackNavigationBehavior.PopUntilCurrentDestinationChange
+        } else {
+            BackNavigationBehavior.PopUntilScaffoldValueChange
+        },
+        directive = directive,
+        paneExpansionState = paneExpansionState,
+        paneExpansionDragHandle = dragHandle,
+    )
+}
+
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+@Composable
 private fun rememberDeviceScaffoldDirective(isEditOpen: Boolean): PaneScaffoldDirective {
     val baseDirective = calculatePaneScaffoldDirective(currentWindowAdaptiveInfoV2())
     val maxHorizontalPartitions = if (!isEditOpen) {
@@ -558,7 +575,14 @@ internal class PaneWidthTracker(
     var scaffoldWidthPx: Int = 0,
     var firstPaneWidthPx: Int = 0,
     var userResizedWidthPx: Int? = null,
+    var trackMeasuredWidth: Boolean = true,
 ) {
+    fun onPaneMeasured(widthPx: Int) {
+        if (trackMeasuredWidth) {
+            firstPaneWidthPx = widthPx
+        }
+    }
+
     fun clampDragDelta(
         delta: Float,
         minFirstPaneWidthPx: Int,
