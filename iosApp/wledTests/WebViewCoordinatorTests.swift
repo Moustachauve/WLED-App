@@ -152,6 +152,7 @@ struct WebViewCoordinatorTests {
             reload: Binding(get: { reload }, set: { reload = $0 }),
             isError: .constant(false),
             isLoading: .constant(false),
+            isDownloading: .constant(false),
             downloadCompleted: { _ in }
         )
         let coordinator = webView.makeCoordinator()
@@ -245,6 +246,7 @@ struct WebViewCoordinatorTests {
             reload: .constant(false),
             isError: isError,
             isLoading: isLoading,
+            isDownloading: .constant(false),
             downloadCompleted: { _ in }
         )
         return webView.makeCoordinator()
