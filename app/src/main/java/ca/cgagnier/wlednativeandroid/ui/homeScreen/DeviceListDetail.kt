@@ -24,6 +24,7 @@ import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldScope
 import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldValue
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.layout.rememberPaneExpansionState
+import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.compose.material3.adaptive.navigation3.LocalListDetailSceneScope
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
@@ -215,21 +216,25 @@ private fun DeviceListDetailPanes(
     val detailWidthTracker = remember { PaneWidthTracker() }
     val paneDataState = rememberUpdatedState(paneData)
     val isEditOpen = paneBackStack.lastOrNull() is DeviceEditPaneKey
-    val directive = rememberDeviceScaffoldDirective()
+    val directive = rememberDeviceScaffoldDirective(isEditOpen = isEditOpen)
     val isDetailExtraTwoPane = isEditOpen && directive.maxHorizontalPartitions == 2
     val activeWidthTracker = if (isDetailExtraTwoPane) detailWidthTracker else listWidthTracker
     val paneExpansionState = rememberClampedPaneExpansionState(
         widthTracker = activeWidthTracker,
         expansionKeyProvider = if (isDetailExtraTwoPane) DETAIL_EXTRA_EXPANSION_KEY else LIST_DETAIL_EXPANSION_KEY,
         scaffoldWidthPx = scaffoldWidthPx,
-        canResizeTwoPane =
-        directive.maxHorizontalPartitions > 1 && !(isEditOpen && directive.maxHorizontalPartitions >= 3),
+        canResizeTwoPane = directive.maxHorizontalPartitions == 2,
     )
     val dragHandle: @Composable ThreePaneScaffoldScope.(PaneExpansionState) -> Unit = remember {
         { state -> PaneResizeDragHandle(paneExpansionState = state) }
     }
     val listDetailStrategy = rememberListDetailSceneStrategy<NavKey>(
         shouldHandleSinglePaneLayout = true,
+        backNavigationBehavior = if (isEditOpen) {
+            BackNavigationBehavior.PopUntilCurrentDestinationChange
+        } else {
+            BackNavigationBehavior.PopUntilScaffoldValueChange
+        },
         directive = directive,
         paneExpansionState = paneExpansionState,
         paneExpansionDragHandle = dragHandle,
@@ -481,10 +486,16 @@ private fun DrawerSheetContent(
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-private fun rememberDeviceScaffoldDirective(): PaneScaffoldDirective {
+private fun rememberDeviceScaffoldDirective(isEditOpen: Boolean): PaneScaffoldDirective {
     val baseDirective = calculatePaneScaffoldDirective(currentWindowAdaptiveInfoV2())
+    val maxHorizontalPartitions = if (!isEditOpen) {
+        baseDirective.maxHorizontalPartitions.coerceAtMost(2)
+    } else {
+        baseDirective.maxHorizontalPartitions
+    }
     return baseDirective.copy(
-        horizontalPartitionSpacerSize = if (baseDirective.maxHorizontalPartitions > 1) MULTI_PANE_SPACER_SIZE else 0.dp,
+        maxHorizontalPartitions = maxHorizontalPartitions,
+        horizontalPartitionSpacerSize = if (maxHorizontalPartitions > 1) MULTI_PANE_SPACER_SIZE else 0.dp,
     )
 }
 
