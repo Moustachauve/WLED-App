@@ -1,6 +1,5 @@
 import SwiftUI
 import Shared
-import UniformTypeIdentifiers
 
 private typealias State = SwiftUI.State
 
@@ -25,7 +24,7 @@ struct DeviceView: View {
 
     @State private var activeExport: ExportableDownload?
     @State private var pendingExports: [ExportableDownload] = []
-    @State private var isExportingDownload = false
+    @State private var isPreparingExport = false
     @State private var savedToast: SavedDownloadToast?
     @State private var pendingErrorMessage: String?
     @State private var isShowingDownloadError = false
@@ -34,6 +33,10 @@ struct DeviceView: View {
     @State private var isWebViewError = false
     @State private var isWebViewLoading = false
     @State private var isWebViewDownloading = false
+
+    private var isShowingDownloadActivity: Bool {
+        isWebViewDownloading || isPreparingExport
+    }
 
     var body: some View {
         ZStack {
@@ -50,7 +53,7 @@ struct DeviceView: View {
                 .opacity(isWebViewError ? 0 : 1)
                 .accessibilityHidden(isWebViewError)
                 .overlay(alignment: .top) {
-                    if (isWebViewLoading || isWebViewDownloading) && !isWebViewError {
+                    if (isWebViewLoading || isShowingDownloadActivity) && !isWebViewError {
                         IndeterminateProgressBar()
                     }
                 }
@@ -62,7 +65,16 @@ struct DeviceView: View {
         }
         .overlay(alignment: .bottom) {
             downloadStatusToast
-                .animation(.default, value: isWebViewDownloading)
+                .animation(.default, value: isShowingDownloadActivity)
+        }
+        .background {
+            DocumentExportPresenter(
+                export: activeExport,
+                onPresented: { isPreparingExport = false },
+                onSaved: handleExportSaved,
+                onCancelled: handleExportCancelled
+            )
+            .allowsHitTesting(false)
         }
         .navigationTitle(device.device.displayName)
         .navigationBarTitleDisplayMode(.inline)
@@ -89,42 +101,22 @@ struct DeviceView: View {
         .onChange(of: device.device.address) {
             isWebViewError = false
         }
-        .fileExporter(
-            isPresented: $isExportingDownload,
-            item: activeExport,
-            contentTypes: [.data],
-            defaultFilename: activeExport?.suggestedFilename
-        ) { result in
-            clearActiveExport()
-            switch result {
-            case .success(let savedURL):
-                withAnimation {
-                    savedToast = SavedDownloadToast(filename: savedURL.lastPathComponent)
-                }
-            case .failure(let error):
-                pendingErrorMessage = error.localizedDescription
-            }
-        } onCancellation: {
-            clearActiveExport()
-        }
         .alert("Download failed", isPresented: $isShowingDownloadError) {
         } message: {
             Text(downloadErrorMessage)
         }
-        .onChange(of: isWebViewDownloading) {
-            if isWebViewDownloading {
+        .onChange(of: isShowingDownloadActivity) {
+            if isShowingDownloadActivity {
                 savedToast = nil
             }
         }
-        .onChange(of: isExportingDownload) { presentNextDownloadPrompt() }
-        .onChange(of: activeExport) { presentNextDownloadPrompt() }
         .onChange(of: isShowingDownloadError) { presentNextDownloadPrompt() }
         .toolbar { toolbar }
     }
 
     @ViewBuilder
     private var downloadStatusToast: some View {
-        if isWebViewDownloading {
+        if isShowingDownloadActivity {
             HStack(spacing: 8) {
                 ProgressView()
                 Text("Downloading…")
@@ -180,6 +172,21 @@ struct DeviceView: View {
         presentNextDownloadPrompt()
     }
 
+    private func handleExportSaved(_ savedURL: URL) {
+        isPreparingExport = false
+        clearActiveExport()
+        withAnimation {
+            savedToast = SavedDownloadToast(filename: savedURL.lastPathComponent)
+        }
+        presentNextDownloadPrompt()
+    }
+
+    private func handleExportCancelled() {
+        isPreparingExport = false
+        clearActiveExport()
+        presentNextDownloadPrompt()
+    }
+
     private func clearActiveExport() {
         guard let activeExport else { return }
         ExportableDownload.removeTemporaryContainer(for: activeExport.fileURL)
@@ -187,7 +194,7 @@ struct DeviceView: View {
     }
 
     private func presentNextDownloadPrompt() {
-        guard !isExportingDownload, activeExport == nil, !isShowingDownloadError else {
+        guard activeExport == nil, !isShowingDownloadError else {
             return
         }
         if let message = pendingErrorMessage {
@@ -196,7 +203,7 @@ struct DeviceView: View {
             isShowingDownloadError = true
         } else if !pendingExports.isEmpty {
             activeExport = pendingExports.removeFirst()
-            isExportingDownload = true
+            isPreparingExport = true
         }
     }
 

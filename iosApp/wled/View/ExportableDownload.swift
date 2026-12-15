@@ -1,22 +1,9 @@
-import CoreTransferable
 import Foundation
-import UniformTypeIdentifiers
 
-struct ExportableDownload: Transferable, Sendable, Equatable {
+struct ExportableDownload: Sendable, Equatable {
     static let temporaryFolderName = "wled-downloads"
 
     let fileURL: URL
-
-    var suggestedFilename: String {
-        fileURL.lastPathComponent
-    }
-
-    static var transferRepresentation: some TransferRepresentation {
-        FileRepresentation(exportedContentType: .data) { item in
-            SentTransferredFile(item.fileURL)
-        }
-        .suggestedFileName { $0.suggestedFilename }
-    }
 
     static func makeTemporaryDownloadURL(
         suggestedFilename: String,
