@@ -13,7 +13,6 @@ import androidx.lifecycle.viewModelScope
 import ca.cgagnier.wlednativeandroid.WebViewHolder
 import ca.cgagnier.wlednativeandroid.model.Device
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
@@ -32,7 +31,6 @@ class WebViewViewModel(private val webViewHolder: WebViewHolder) : ViewModel() {
 
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var folderJob: Job? = null
-    private var dismissFeedbackJob: Job? = null
 
     var firstLoad: Boolean
         get() {
@@ -54,7 +52,6 @@ class WebViewViewModel(private val webViewHolder: WebViewHolder) : ViewModel() {
 
     fun updateDownloadFolder(load: suspend () -> DownloadFolder) {
         folderJob?.cancel()
-        downloadFolder = null
         folderJob = viewModelScope.launch { downloadFolder = load() }
     }
 
@@ -66,20 +63,17 @@ class WebViewViewModel(private val webViewHolder: WebViewHolder) : ViewModel() {
 
     fun startDownload(fileName: String, execute: suspend () -> DownloadFeedback) {
         pendingDownload = null
-        dismissFeedbackJob?.cancel()
         downloadFeedback = DownloadFeedback.InProgress(fileName)
         viewModelScope.launch {
-            downloadFeedback = execute()
-            dismissFeedbackJob?.cancel()
-            dismissFeedbackJob = viewModelScope.launch {
-                delay(SNACKBAR_AUTO_DISMISS_MS)
-                downloadFeedback = null
+            val result = execute()
+            if (result is DownloadFeedback.Failed && result.folderPermissionRevoked) {
+                downloadFolder = DownloadFolder()
             }
+            downloadFeedback = result
         }
     }
 
     fun dismissDownloadFeedback() {
-        dismissFeedbackJob?.cancel()
         downloadFeedback = null
     }
 

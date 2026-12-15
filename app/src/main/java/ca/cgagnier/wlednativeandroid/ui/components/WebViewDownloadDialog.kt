@@ -32,7 +32,7 @@ import androidx.compose.material3.SnackbarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,11 +56,12 @@ import ca.cgagnier.wlednativeandroid.di.IO_DISPATCHER
 import ca.cgagnier.wlednativeandroid.ui.theme.WLEDNativeTheme
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
 private const val TAG = "ui.components.WebViewDownloadDialog"
-internal const val SNACKBAR_AUTO_DISMISS_MS = 8_000L
+private const val SNACKBAR_AUTO_DISMISS_MS = 8_000L
 
 @Composable
 fun WebViewDownloadOverlay(webViewViewModel: WebViewViewModel, snackbarModifier: Modifier = Modifier) {
@@ -70,13 +71,12 @@ fun WebViewDownloadOverlay(webViewViewModel: WebViewViewModel, snackbarModifier:
     val ioDispatcher: CoroutineDispatcher = koinInject(qualifier = IO_DISPATCHER)
     val pendingDownload = webViewViewModel.pendingDownload
     val folder = webViewViewModel.downloadFolder
+    val feedback = webViewViewModel.downloadFeedback
 
-    // Registered before folderPicker so any pending ActivityResult after recreation cancels and replaces this load.
-    DisposableEffect(pendingDownload) {
-        if (pendingDownload != null) {
+    LaunchedEffect(Unit) {
+        if (webViewViewModel.downloadFolder == null) {
             webViewViewModel.updateDownloadFolder { withContext(ioDispatcher) { loadDownloadFolder(appContext) } }
         }
-        onDispose {}
     }
 
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -87,23 +87,21 @@ fun WebViewDownloadOverlay(webViewViewModel: WebViewViewModel, snackbarModifier:
         }
     }
 
-    if (pendingDownload != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+    if (pendingDownload != null && folder != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
         WebViewDownloadDialog(
             pendingDownload = pendingDownload,
             onDismiss = { webViewViewModel.pendingDownload = null },
             onConfirm = { fileName ->
-                val targetFolder = folder ?: return@WebViewDownloadDialog
                 webViewViewModel.startDownload(fileName) {
                     withContext(ioDispatcher) {
-                        downloadAndSaveFile(appContext, httpClient, pendingDownload, fileName, targetFolder)
+                        downloadAndSaveFile(appContext, httpClient, pendingDownload, fileName, folder)
                     }
                 }
             },
-            folderReady = folder != null,
             folderRow = {
                 DownloadFolderRow(
-                    folder = folder ?: DownloadFolder(),
-                    onPickFolder = { launchFolderPicker(folderPicker, folder?.treeUri) },
+                    folder = folder,
+                    onPickFolder = { launchFolderPicker(folderPicker, folder.treeUri) },
                     onResetFolder = {
                         webViewViewModel.resetDownloadFolder {
                             withContext(ioDispatcher) { clearPersistedDownloadFolders(appContext) }
@@ -114,9 +112,9 @@ fun WebViewDownloadOverlay(webViewViewModel: WebViewViewModel, snackbarModifier:
         )
     }
 
-    webViewViewModel.downloadFeedback?.let { currentFeedback ->
+    if (feedback != null) {
         DownloadFeedbackSnackbar(
-            feedback = currentFeedback,
+            feedback = feedback,
             onShare = { saved ->
                 shareDownloadedFile(context, saved.uri, saved.mimeType)
                 webViewViewModel.dismissDownloadFeedback()
@@ -140,7 +138,6 @@ fun WebViewDownloadDialog(
     pendingDownload: PendingDownload,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
-    folderReady: Boolean = true,
     folderRow: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -151,7 +148,7 @@ fun WebViewDownloadDialog(
         mutableStateOf(TextFieldValue(initialStem, TextRange(0, initialStem.length)))
     }
     val sanitizedStem = sanitizeFileNameStem(nameField.text)
-    val canConfirm = folderReady && sanitizedStem.isNotEmpty()
+    val canConfirm = sanitizedStem.isNotEmpty()
     val formattedSize = remember(pendingDownload.contentLength) {
         pendingDownload.contentLength.takeIf { it > 0 }?.let { Formatter.formatShortFileSize(context, it) }
     }
@@ -247,6 +244,12 @@ private fun DownloadFeedbackSnackbar(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    LaunchedEffect(feedback) {
+        if (feedback !is DownloadFeedback.InProgress) {
+            delay(SNACKBAR_AUTO_DISMISS_MS)
+            onDismiss()
+        }
+    }
     Snackbar(
         modifier = modifier,
         action = (feedback as? DownloadFeedback.Saved)?.let { saved ->

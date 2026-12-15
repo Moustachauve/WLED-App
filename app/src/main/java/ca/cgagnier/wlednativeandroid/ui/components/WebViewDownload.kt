@@ -63,7 +63,7 @@ sealed interface DownloadFeedback {
     data class InProgress(val fileName: String) : DownloadFeedback
     data class Saved(val uri: Uri, val fileName: String, val folderLabel: String, val mimeType: String) :
         DownloadFeedback
-    data class Failed(val reason: String) : DownloadFeedback
+    data class Failed(val reason: String, val folderPermissionRevoked: Boolean = false) : DownloadFeedback
 }
 
 internal sealed interface DataUriDecodeResult {
@@ -223,11 +223,15 @@ suspend fun downloadAndSaveFile(
 } catch (e: CancellationException) {
     throw e
 } catch (e: SecurityException) {
-    if (folder.treeUri != null) {
+    val folderRevoked = folder.treeUri != null
+    if (folderRevoked) {
         clearPersistedDownloadFolders(context)
     }
     Log.e(TAG, "Download permission error", e)
-    DownloadFeedback.Failed(e.message ?: context.getString(R.string.error_saving_file))
+    DownloadFeedback.Failed(
+        reason = e.message ?: context.getString(R.string.error_saving_file),
+        folderPermissionRevoked = folderRevoked,
+    )
 } catch (
     // Network and ContentResolver I/O boundary
     @Suppress("TooGenericExceptionCaught")
@@ -293,7 +297,7 @@ fun shareDownloadedFile(context: Context, uri: Uri, mimeType: String) {
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     val chooser = Intent.createChooser(shareIntent, null).apply {
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     try {
         context.startActivity(chooser)
