@@ -182,7 +182,7 @@ private fun rememberDeviceListActions(
     val coroutineScope = rememberCoroutineScope()
     return remember(paneBackStack, coroutineScope, viewModel, openSoundSync, requestLocalNetworkAccess, drawerState) {
         DeviceListActions(
-            onItemClick = { device -> paneBackStack.navigateToDeviceDetail(device.device.macAddress) },
+            onItemClick = { device -> paneBackStack.selectDevice(device.device.macAddress) },
             onAddDevice = { viewModel.showAddDeviceDialog() },
             onOpenSoundSync = openSoundSync,
             onShowHiddenDevices = { viewModel.toggleShowHiddenDevices() },
@@ -362,6 +362,14 @@ internal fun NavBackStack<NavKey>.selectedDeviceMacAddress(): String? = when (va
     is DeviceEditPaneKey -> top.macAddress
     is DeviceDetailPaneKey -> top.macAddress
     else -> null
+}
+
+internal fun NavBackStack<NavKey>.selectDevice(macAddress: String) {
+    if (lastOrNull() is DeviceEditPaneKey && macAddress != AP_MODE_MAC_ADDRESS) {
+        navigateToDeviceEdit(macAddress)
+    } else {
+        navigateToDeviceDetail(macAddress)
+    }
 }
 
 internal fun NavBackStack<NavKey>.navigateToDeviceDetail(macAddress: String) {

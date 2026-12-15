@@ -2,6 +2,7 @@ package ca.cgagnier.wlednativeandroid.ui.homeScreen
 
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
+import ca.cgagnier.wlednativeandroid.model.AP_MODE_MAC_ADDRESS
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
@@ -29,6 +30,38 @@ class DeviceListDetailNavigationTest {
 
         assertEquals(
             listOf(DeviceListPaneKey, DeviceDetailPaneKey(macB), DeviceEditPaneKey(macB)),
+            backStack.toList(),
+        )
+    }
+
+    @Test
+    fun `selectDevice keeps edit pane open when switching to another regular device`() {
+        val backStack = NavBackStack<NavKey>(
+            DeviceListPaneKey,
+            DeviceDetailPaneKey(macA),
+            DeviceEditPaneKey(macA),
+        )
+
+        backStack.selectDevice(macB)
+
+        assertEquals(
+            listOf(DeviceListPaneKey, DeviceDetailPaneKey(macB), DeviceEditPaneKey(macB)),
+            backStack.toList(),
+        )
+    }
+
+    @Test
+    fun `selectDevice closes edit pane when switching to AP mode device`() {
+        val backStack = NavBackStack<NavKey>(
+            DeviceListPaneKey,
+            DeviceDetailPaneKey(macA),
+            DeviceEditPaneKey(macA),
+        )
+
+        backStack.selectDevice(AP_MODE_MAC_ADDRESS)
+
+        assertEquals(
+            listOf(DeviceListPaneKey, DeviceDetailPaneKey(AP_MODE_MAC_ADDRESS)),
             backStack.toList(),
         )
     }
