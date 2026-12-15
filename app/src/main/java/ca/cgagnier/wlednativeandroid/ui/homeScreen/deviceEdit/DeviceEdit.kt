@@ -1,6 +1,12 @@
 package ca.cgagnier.wlednativeandroid.ui.homeScreen.deviceEdit
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -88,7 +94,37 @@ fun DeviceEdit(
     device: DeviceWithState,
     canNavigateBack: Boolean,
     navigateUp: () -> Unit,
-    onBrowseVersions: () -> Unit = {},
+    onBrowseVersions: (String) -> Unit = {},
+) {
+    DeviceEditScaffold(
+        canNavigateBack = canNavigateBack,
+        navigateUp = navigateUp,
+    ) {
+        AnimatedContent(
+            targetState = device,
+            contentKey = { it.device.macAddress },
+            transitionSpec = {
+                (
+                    fadeIn(tween(durationMillis = 180, delayMillis = 60)) +
+                        scaleIn(initialScale = 0.97f, animationSpec = tween(durationMillis = 180, delayMillis = 60))
+                    )
+                    .togetherWith(fadeOut(tween(durationMillis = 90)))
+                    .using(sizeTransform = null)
+            },
+            label = "DeviceEditSwitch",
+        ) { targetDevice ->
+            DeviceEditPaneSection(
+                device = targetDevice,
+                onBrowseVersions = { onBrowseVersions(targetDevice.device.macAddress) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun DeviceEditPaneSection(
+    device: DeviceWithState,
+    onBrowseVersions: () -> Unit,
     viewModel: DeviceEditViewModel = koinViewModel(key = "DeviceEdit:${device.device.macAddress}"),
 ) {
     val vmState by viewModel.uiState.collectAsState()
@@ -97,7 +133,6 @@ fun DeviceEdit(
         viewModel.loadRepository(device.device.repositoryId)
     }
 
-    // Merge the device-owned updateTag into the VM state.
     val uiState = vmState.copy(updateTag = device.updateVersionTag)
 
     val actions = DeviceEditActions(
@@ -125,12 +160,10 @@ fun DeviceEdit(
         onInstallFinished = viewModel::stopUpdateInstall,
     )
 
-    DeviceEditContent(
+    DeviceEditBody(
         device = device,
         uiState = uiState,
         actions = actions,
-        canNavigateBack = canNavigateBack,
-        navigateUp = navigateUp,
     )
 }
 
@@ -141,7 +174,6 @@ fun DeviceEdit(
  * making it fully preview-friendly with no ViewModel dependency.
  */
 @Composable
-@Suppress("LongMethod") // Scaffold layout nesting makes this long but logically cohesive.
 fun DeviceEditContent(
     device: DeviceWithState,
     uiState: DeviceEditUiState,
@@ -149,11 +181,20 @@ fun DeviceEditContent(
     canNavigateBack: Boolean,
     navigateUp: () -> Unit,
 ) {
-    val branchOptions = listOf(
-        Pair(Branch.STABLE, stringResource(R.string.stable)),
-        Pair(Branch.BETA, stringResource(R.string.beta)),
-    )
+    DeviceEditScaffold(
+        canNavigateBack = canNavigateBack,
+        navigateUp = navigateUp,
+    ) {
+        DeviceEditBody(
+            device = device,
+            uiState = uiState,
+            actions = actions,
+        )
+    }
+}
 
+@Composable
+private fun DeviceEditScaffold(canNavigateBack: Boolean, navigateUp: () -> Unit, content: @Composable () -> Unit) {
     Scaffold(
         topBar = {
             HolidayTopBar {
@@ -175,48 +216,66 @@ fun DeviceEditContent(
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
             ),
         ) {
-            Column(
-                modifier = Modifier
-                    .verticalScroll(rememberScrollState())
-                    .padding(12.dp),
-            ) {
-                DeviceInfoCard(
-                    device = device,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 8.dp),
-                )
-                CustomNameTextField(device.device, actions.onCustomNameChange)
-                DeviceVisibleSwitch(
-                    modifier = Modifier.padding(top = 4.dp),
-                    isHidden = device.device.isHidden,
-                    onCheckedChange = actions.onDeviceHiddenChange,
-                )
-                BranchSelector(
-                    options = branchOptions,
-                    selectedBranch = device.device.branch,
-                    onBranchChange = actions.onBranchChange,
-                )
-                UpdateStatusCard(
-                    device = device,
-                    uiState = uiState,
-                    onCheckForUpdates = actions.onCheckForUpdates,
-                    onBrowseVersions = actions.onBrowseVersions,
-                    onSeeUpdateDetails = actions.onSeeUpdateDetails,
-                )
-                Spacer(Modifier.height(24.dp))
-                Text(
-                    stringResource(
-                        R.string.mac_address_present,
-                        device.device.macAddress,
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
+            content()
         }
     }
+}
 
-    // Dialogs — shown conditionally based on uiState.
+@Composable
+private fun DeviceEditBody(device: DeviceWithState, uiState: DeviceEditUiState, actions: DeviceEditActions) {
+    val branchOptions = listOf(
+        Pair(Branch.STABLE, stringResource(R.string.stable)),
+        Pair(Branch.BETA, stringResource(R.string.beta)),
+    )
+
+    Column(
+        modifier = Modifier
+            .verticalScroll(rememberScrollState())
+            .padding(12.dp),
+    ) {
+        DeviceInfoCard(
+            device = device,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp),
+        )
+        CustomNameTextField(device.device, actions.onCustomNameChange)
+        DeviceVisibleSwitch(
+            modifier = Modifier.padding(top = 4.dp),
+            isHidden = device.device.isHidden,
+            onCheckedChange = actions.onDeviceHiddenChange,
+        )
+        BranchSelector(
+            options = branchOptions,
+            selectedBranch = device.device.branch,
+            onBranchChange = actions.onBranchChange,
+        )
+        UpdateStatusCard(
+            device = device,
+            uiState = uiState,
+            onCheckForUpdates = actions.onCheckForUpdates,
+            onBrowseVersions = actions.onBrowseVersions,
+            onSeeUpdateDetails = actions.onSeeUpdateDetails,
+        )
+        Spacer(Modifier.height(24.dp))
+        Text(
+            stringResource(
+                R.string.mac_address_present,
+                device.device.macAddress,
+            ),
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+
+    DeviceEditUpdateDialogs(
+        device = device,
+        uiState = uiState,
+        actions = actions,
+    )
+}
+
+@Composable
+private fun DeviceEditUpdateDialogs(device: DeviceWithState, uiState: DeviceEditUiState, actions: DeviceEditActions) {
     uiState.updateDetailsVersion?.let { versionDetails ->
         UpdateDetailsDialog(
             device = device,
