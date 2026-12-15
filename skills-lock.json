@@ -5,25 +5,25 @@
       "source": "android/skills",
       "sourceType": "github",
       "skillPath": "jetpack-compose/adaptive/SKILL.md",
-      "computedHash": "bdf33251f7722c13ef260622c346e63445e82d8ce6b2aecab94461cbb64e8f66"
+      "computedHash": "3eeafcec00278c9abb3dd45470ae1ca1593d64fe1d9f83612e4535d0be93e460"
     },
     "android-intent-security": {
       "source": "android/skills",
       "sourceType": "github",
       "skillPath": "security/android-intent-security/SKILL.md",
-      "computedHash": "044ee71b08d6f9bcb769b60f8084bf8978f98b01e549c683e05fcf93b4e832e7"
+      "computedHash": "fd9192e95368a60a04f2d057ee7aee4c92244cd1889413a1fd433b457cfc7f99"
     },
     "android-permissions-security": {
       "source": "android/skills",
       "sourceType": "github",
       "skillPath": "security/android-permissions-security/SKILL.md",
-      "computedHash": "3296e8190d68e20bff2f0fc1105ffa7f7f6b38577b69aa72b84a543b7205bd5f"
+      "computedHash": "73088aff79808304d18db9a7a0241b720e49f362f7bc5a490f3c03cb78f3f9ff"
     },
     "android-profiler": {
       "source": "android/skills",
       "sourceType": "github",
       "skillPath": "profilers/android-profiler/SKILL.md",
-      "computedHash": "ab70d25547efe1516f5529c1f80f8a74412fab6abbc649166998738402ab829c"
+      "computedHash": "8be5bda9a0829ba369e1c15fdc3355457e76df3170ad68cbfb372ee8523787e4"
     },
     "anr-audit-and-fix": {
       "source": "android/skills",
@@ -47,7 +47,7 @@
       "source": "android/skills",
       "sourceType": "github",
       "skillPath": "system/glance-appwidget-updates-and-memory/SKILL.md",
-      "computedHash": "167d19236ca6440ab43380f1cda48d4845bf6a203de23bb58d7165d1d71c7389"
+      "computedHash": "febcf846bb4b61974b3fc0d9ade63e349b3cbe6893b833d1c1f3581d67790706"
     },
     "glance-canonical-layouts": {
       "source": "android/skills",
@@ -59,19 +59,19 @@
       "source": "android/skills",
       "sourceType": "github",
       "skillPath": "jetpack-compose/jetpack-compose-performance/SKILL.md",
-      "computedHash": "9b0ff7853b21c777280216eb12e995c26182a2991e4f9095df4327e2696d74a1"
+      "computedHash": "ce8577f12465fed4011d5b81bedf7da24fdf7df69e9d6dafe2d7c055ee409f8d"
     },
     "navigation-3": {
       "source": "android/skills",
       "sourceType": "github",
       "skillPath": "navigation/navigation-3/SKILL.md",
-      "computedHash": "efbd6cb912cd94d3a895e5112e2bb66c2da3076686a65fa2d3bf43241d08c8c5"
+      "computedHash": "4350bc82699fea6bbace0e9289184e67dfaa0080bef320bb1140f8eafc279eb7"
     },
     "navigation-event": {
       "source": "android/skills",
       "sourceType": "github",
       "skillPath": "navigation/navigation-event/SKILL.md",
-      "computedHash": "8ae3f26dbbaba5be59e99c225325ef82a03721d1c1d367d62aaae52a606da069"
+      "computedHash": "967482050baf58d74cbbec532f084ef1f8fc8f3ec87fe9c3d2930b05e0244c28"
     },
     "play-policy-insights": {
       "source": "android/skills",
@@ -83,7 +83,7 @@
       "source": "android/skills",
       "sourceType": "github",
       "skillPath": "performance/r8-analyzer/SKILL.md",
-      "computedHash": "9d66c1e7318fd388d7aa955c4f8ad4aef734d5f381cf6461d7350910efe19541"
+      "computedHash": "247c06514ca6f24c820d708dd3400c9caa572c5d2c612aaff9e43dc1d676e882"
     },
     "swift-concurrency-pro": {
       "source": "twostraws/swift-concurrency-agent-skill",
@@ -107,7 +107,7 @@
       "source": "android/skills",
       "sourceType": "github",
       "skillPath": "testing/testing-setup/SKILL.md",
-      "computedHash": "001fb28fe89393ecd77f5058320a6be33948699f5fc632496b5bf27edaf0c101"
+      "computedHash": "53e9548c5bb488c5fb6d91ed338a77a9f227df3a575a5dd1dda2dc4375c2927c"
     }
   }
 }
