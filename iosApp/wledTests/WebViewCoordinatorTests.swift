@@ -165,7 +165,7 @@ struct WebViewCoordinatorTests {
         #expect(coordinator.isReloadPending == true)
     }
 
-    // MARK: - ExportableDownload
+    // MARK: - Temporary Download Files
 
     @Test(arguments: [
         ("cfg.json", "cfg.json"),
@@ -180,15 +180,15 @@ struct WebViewCoordinatorTests {
         ("/", "download")
     ])
     func sanitizedFilenameNormalizesPathsAndFallbacks(input: String, expected: String) {
-        #expect(ExportableDownload.sanitizedFilename(input) == expected)
+        #expect(WLED.WebView.Coordinator.sanitizedFilename(input) == expected)
     }
 
     @Test func makeTemporaryDownloadURLCreatesUniqueContainersAndPreservesFilename() throws {
         let base = makeTemporaryBaseDirectory()
         defer { try? FileManager.default.removeItem(at: base) }
 
-        let first = try ExportableDownload.makeTemporaryDownloadURL(suggestedFilename: "cfg.json", baseDirectory: base)
-        let second = try ExportableDownload.makeTemporaryDownloadURL(suggestedFilename: "cfg.json", baseDirectory: base)
+        let first = try WLED.WebView.Coordinator.makeTemporaryDownloadURL(suggestedFilename: "cfg.json", baseDirectory: base)
+        let second = try WLED.WebView.Coordinator.makeTemporaryDownloadURL(suggestedFilename: "cfg.json", baseDirectory: base)
 
         #expect(first.lastPathComponent == "cfg.json")
         #expect(second.lastPathComponent == "cfg.json")
@@ -200,10 +200,10 @@ struct WebViewCoordinatorTests {
         let base = makeTemporaryBaseDirectory()
         defer { try? FileManager.default.removeItem(at: base) }
 
-        let tempFile = try ExportableDownload.makeTemporaryDownloadURL(suggestedFilename: "presets.json", baseDirectory: base)
+        let tempFile = try WLED.WebView.Coordinator.makeTemporaryDownloadURL(suggestedFilename: "presets.json", baseDirectory: base)
         try Data("{}".utf8).write(to: tempFile)
 
-        ExportableDownload.removeTemporaryContainer(for: tempFile)
+        WLED.WebView.Coordinator.removeTemporaryDownloadContainer(for: tempFile)
 
         #expect(!FileManager.default.fileExists(atPath: tempFile.deletingLastPathComponent().path(percentEncoded: false)))
     }
@@ -216,7 +216,7 @@ struct WebViewCoordinatorTests {
         let outsideFile = base.appending(path: "keep.json", directoryHint: .notDirectory)
         try Data("{}".utf8).write(to: outsideFile)
 
-        ExportableDownload.removeTemporaryContainer(for: outsideFile)
+        WLED.WebView.Coordinator.removeTemporaryDownloadContainer(for: outsideFile)
 
         #expect(FileManager.default.fileExists(atPath: outsideFile.path(percentEncoded: false)))
     }
