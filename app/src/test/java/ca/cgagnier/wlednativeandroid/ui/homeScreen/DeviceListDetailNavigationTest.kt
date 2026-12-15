@@ -56,15 +56,15 @@ class DeviceListDetailNavigationTest {
     }
 
     @Test
-    fun `clampDragDelta bounds list width between minimum list and remaining sizes`() {
-        listOf(-200f to -120f, 600f to 424f, 50f to 50f).forEach { (delta, expected) ->
-            val tracker = PaneWidthTracker(scaffoldWidthPx = 1200, listWidthPx = 400)
+    fun `clampDragDelta bounds pane width between minimum pane and remaining sizes`() {
+        listOf(-200f to -120f, 600f to 504f, 50f to 50f).forEach { (delta, expected) ->
+            val tracker = PaneWidthTracker(scaffoldWidthPx = 1200, firstPaneWidthPx = 400)
             assertEquals(
                 expected,
                 tracker.clampDragDelta(
                     delta = delta,
-                    minListWidthPx = 280,
-                    minRemainingWidthPx = 376,
+                    minFirstPaneWidthPx = 280,
+                    minRemainingWidthPx = 296,
                     halfSpacerPx = 8,
                 ),
             )
@@ -72,14 +72,16 @@ class DeviceListDetailNavigationTest {
     }
 
     @Test
-    fun `clampDragDelta stays pinned at minimum width across consecutive drag events without layout pass`() {
-        val tracker = PaneWidthTracker(scaffoldWidthPx = 1200, listWidthPx = 290)
+    fun `clampDragDelta stays pinned at minimum width and preserves userResizedWidthPx across layout scaling`() {
+        val tracker = PaneWidthTracker(scaffoldWidthPx = 1200, firstPaneWidthPx = 290)
 
         val deltas = listOf(-15f, -12f, -0.4f).map { delta ->
-            tracker.clampDragDelta(delta, minListWidthPx = 280, minRemainingWidthPx = 376, halfSpacerPx = 8)
+            tracker.clampDragDelta(delta, minFirstPaneWidthPx = 280, minRemainingWidthPx = 296, halfSpacerPx = 8)
         }
+        // Simulates 3-pane scaling changing rendered firstPaneWidthPx without overwriting user's chosen 2-pane width.
+        tracker.firstPaneWidthPx = 240
 
         assertEquals(listOf(-10f, 0f, 0f), deltas)
-        assertEquals(280, tracker.listWidthPx)
+        assertEquals(280, tracker.userResizedWidthPx)
     }
 }
