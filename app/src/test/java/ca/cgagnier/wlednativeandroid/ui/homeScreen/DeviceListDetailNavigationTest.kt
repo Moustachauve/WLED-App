@@ -56,18 +56,30 @@ class DeviceListDetailNavigationTest {
     }
 
     @Test
-    fun `clampPaneDragDelta bounds list width between minimum list and remaining sizes`() {
+    fun `clampDragDelta bounds list width between minimum list and remaining sizes`() {
         listOf(-200f to -120f, 600f to 424f, 50f to 50f).forEach { (delta, expected) ->
+            val tracker = PaneWidthTracker(scaffoldWidthPx = 1200, listWidthPx = 400)
             assertEquals(
                 expected,
-                clampPaneDragDelta(
+                tracker.clampDragDelta(
                     delta = delta,
-                    scaffoldWidthPx = 1200,
-                    listWidthPx = 400,
-                    minListWidthPx = 280f,
-                    minRemainingWidthPx = 376f,
+                    minListWidthPx = 280,
+                    minRemainingWidthPx = 376,
+                    halfSpacerPx = 8,
                 ),
             )
         }
+    }
+
+    @Test
+    fun `clampDragDelta stays pinned at minimum width across consecutive drag events without layout pass`() {
+        val tracker = PaneWidthTracker(scaffoldWidthPx = 1200, listWidthPx = 290)
+
+        val deltas = listOf(-15f, -12f, -0.4f).map { delta ->
+            tracker.clampDragDelta(delta, minListWidthPx = 280, minRemainingWidthPx = 376, halfSpacerPx = 8)
+        }
+
+        assertEquals(listOf(-10f, 0f, 0f), deltas)
+        assertEquals(280, tracker.listWidthPx)
     }
 }

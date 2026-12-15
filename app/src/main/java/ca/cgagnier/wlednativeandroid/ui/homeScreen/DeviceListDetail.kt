@@ -69,7 +69,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.koin.androidx.compose.koinViewModel
-import kotlin.math.roundToInt
 import android.view.PointerIcon as AndroidPointerIcon
 
 private val MULTI_PANE_SPACER_SIZE = 16.dp
@@ -199,13 +198,13 @@ private fun DeviceListDetailPanes(
     modifier: Modifier = Modifier,
 ) {
     var scaffoldWidthPx by remember { mutableIntStateOf(0) }
-    var listWidthPx by remember { mutableIntStateOf(0) }
+    val widthTracker = remember { PaneWidthTracker() }
     val paneDataState = rememberUpdatedState(paneData)
     val isEditOpen = paneBackStack.lastOrNull() is DeviceEditPaneKey
     val directive = rememberDeviceScaffoldDirective()
     val paneExpansionState = rememberClampedPaneExpansionState(
+        widthTracker = widthTracker,
         scaffoldWidthPx = scaffoldWidthPx,
-        listWidthPx = listWidthPx,
         canResizeListPane = directive.maxHorizontalPartitions > 1 && !isEditOpen,
     )
     val listDetailStrategy = rememberListDetailSceneStrategy<NavKey>(
@@ -236,12 +235,15 @@ private fun DeviceListDetailPanes(
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding)
                 .imePadding()
-                .onSizeChanged { scaffoldWidthPx = it.width },
+                .onSizeChanged {
+                    widthTracker.scaffoldWidthPx = it.width
+                    scaffoldWidthPx = it.width
+                },
             entryProvider = createDevicePaneEntryProvider(
                 paneBackStack = paneBackStack,
                 paneDataState = paneDataState,
                 listPreferredWidth = listPreferredWidth,
-                onListWidthChanged = { listWidthPx = it },
+                onListWidthChanged = { widthTracker.listWidthPx = it },
             ),
         )
     }
@@ -465,24 +467,25 @@ private fun rememberDeviceScaffoldDirective(): PaneScaffoldDirective {
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 private fun rememberClampedPaneExpansionState(
+    widthTracker: PaneWidthTracker,
     scaffoldWidthPx: Int,
-    listWidthPx: Int,
     canResizeListPane: Boolean,
 ): PaneExpansionState {
     val density = LocalDensity.current
-    val minListWidthPx = with(density) { MIN_LIST_PANE_WIDTH.roundToPx().toFloat() }
-    val minRemainingWidthPx = with(density) { (MIN_DETAIL_PANE_WIDTH + MULTI_PANE_SPACER_SIZE).roundToPx().toFloat() }
+    val minListWidthPx = with(density) { MIN_LIST_PANE_WIDTH.roundToPx() }
+    val minRemainingWidthPx = with(density) { (MIN_DETAIL_PANE_WIDTH + MULTI_PANE_SPACER_SIZE).roundToPx() }
+    val halfSpacerPx = with(density) { MULTI_PANE_SPACER_SIZE.roundToPx() / 2 }
     val paneExpansionState = rememberPaneExpansionState(
         key = PaneExpansionStateKey.Default,
         consumeDragDelta = { delta ->
-            clampPaneDragDelta(delta, scaffoldWidthPx, listWidthPx, minListWidthPx, minRemainingWidthPx)
+            widthTracker.clampDragDelta(delta, minListWidthPx, minRemainingWidthPx, halfSpacerPx)
         },
     )
-    LaunchedEffect(scaffoldWidthPx, listWidthPx, canResizeListPane) {
+    LaunchedEffect(scaffoldWidthPx, canResizeListPane, minListWidthPx, minRemainingWidthPx) {
         if (canResizeListPane && !paneExpansionState.isUnspecified()) {
-            val adjustment = clampPaneDragDelta(0f, scaffoldWidthPx, listWidthPx, minListWidthPx, minRemainingWidthPx)
-            if (adjustment != 0f) {
-                paneExpansionState.setFirstPaneWidth((listWidthPx + adjustment).roundToInt())
+            widthTracker.clampedWidthForWindow(minListWidthPx, minRemainingWidthPx)?.let { clampedWidth ->
+                widthTracker.listWidthPx = clampedWidth
+                paneExpansionState.setFirstPaneWidth(clampedWidth)
             }
         }
     }
@@ -505,17 +508,28 @@ private fun ThreePaneScaffoldScope.PaneResizeDragHandle(paneExpansionState: Pane
     )
 }
 
-internal fun clampPaneDragDelta(
-    delta: Float,
-    scaffoldWidthPx: Int,
-    listWidthPx: Int,
-    minListWidthPx: Float,
-    minRemainingWidthPx: Float,
-): Float {
-    if (scaffoldWidthPx <= 0 || listWidthPx <= 0) return delta
-    val minWidth = minListWidthPx.coerceAtMost(scaffoldWidthPx.toFloat())
-    val maxWidth = (scaffoldWidthPx - minRemainingWidthPx).coerceAtLeast(minWidth)
-    return (listWidthPx + delta).coerceIn(minWidth, maxWidth) - listWidthPx
+internal class PaneWidthTracker(var scaffoldWidthPx: Int = 0, var listWidthPx: Int = 0) {
+    fun clampDragDelta(delta: Float, minListWidthPx: Int, minRemainingWidthPx: Int, halfSpacerPx: Int = 0): Float {
+        if (delta == 0f || scaffoldWidthPx <= 0 || listWidthPx <= 0) return delta
+        val minWidth = minListWidthPx.coerceAtMost(scaffoldWidthPx)
+        val maxWidth = (scaffoldWidthPx - minRemainingWidthPx).coerceAtLeast(minWidth)
+        val clampedDelta = if (delta < 0f) {
+            val minDelta = (minWidth - listWidthPx).coerceAtMost(0).toFloat()
+            delta.coerceIn(minDelta, 0f)
+        } else {
+            val maxDelta = (maxWidth - listWidthPx).coerceAtLeast(0).toFloat()
+            delta.coerceIn(0f, maxDelta)
+        }
+        listWidthPx = (listWidthPx + halfSpacerPx + clampedDelta).toInt() - halfSpacerPx
+        return clampedDelta
+    }
+
+    fun clampedWidthForWindow(minListWidthPx: Int, minRemainingWidthPx: Int): Int? {
+        if (scaffoldWidthPx <= 0 || listWidthPx <= 0) return null
+        val minWidth = minListWidthPx.coerceAtMost(scaffoldWidthPx)
+        val maxWidth = (scaffoldWidthPx - minRemainingWidthPx).coerceAtLeast(minWidth)
+        return listWidthPx.coerceIn(minWidth, maxWidth).takeIf { it != listWidthPx }
+    }
 }
 
 data class DeviceListDetailActions(
