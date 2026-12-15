@@ -7,6 +7,7 @@ struct WebView: UIViewRepresentable {
     @Binding var reload: Bool
     @Binding var isError: Bool
     @Binding var isLoading: Bool
+    @Binding var isDownloading: Bool
     let downloadCompleted: (URL) -> Void
     var downloadFailed: (Error) -> Void = { _ in }
 
@@ -115,6 +116,7 @@ extension WebView {
         var parent: WebView
         var lastLoadedUrl: URL?
         var isReloadPending = false
+        private var activeDownloads: Set<ObjectIdentifier> = []
         private var downloadDestinations: [ObjectIdentifier: URL] = [:]
 
         init(_ parent: WebView) {
@@ -174,21 +176,22 @@ extension WebView {
                 downloadDestinations[ObjectIdentifier(download)] = destination
                 completionHandler(destination)
             } catch {
+                _ = finishTrackingDownload(download)
                 completionHandler(nil)
                 parent.downloadFailed(error)
             }
         }
 
         func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
-            download.delegate = self
+            trackDownload(download)
         }
 
         func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
-            download.delegate = self
+            trackDownload(download)
         }
 
         func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
-            if let destination = downloadDestinations.removeValue(forKey: ObjectIdentifier(download)) {
+            if let destination = finishTrackingDownload(download) {
                 ExportableDownload.removeTemporaryContainer(for: destination)
             }
             let nsError = error as NSError
@@ -207,10 +210,23 @@ extension WebView {
         }
 
         func downloadDidFinish(_ download: WKDownload) {
-            guard let destination = downloadDestinations.removeValue(forKey: ObjectIdentifier(download)) else {
+            guard let destination = finishTrackingDownload(download) else {
                 return
             }
             parent.downloadCompleted(destination)
+        }
+
+        private func trackDownload(_ download: WKDownload) {
+            download.delegate = self
+            activeDownloads.insert(ObjectIdentifier(download))
+            parent.isDownloading = true
+        }
+
+        private func finishTrackingDownload(_ download: WKDownload) -> URL? {
+            let id = ObjectIdentifier(download)
+            activeDownloads.remove(id)
+            parent.isDownloading = !activeDownloads.isEmpty
+            return downloadDestinations.removeValue(forKey: id)
         }
 
         // MARK: - WKUIDelegate JavaScript Alerts (Async)

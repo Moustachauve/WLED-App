@@ -33,6 +33,7 @@ struct DeviceView: View {
     @State var shouldWebViewRefresh = false
     @State private var isWebViewError = false
     @State private var isWebViewLoading = false
+    @State private var isWebViewDownloading = false
 
     var body: some View {
         ZStack {
@@ -42,13 +43,14 @@ struct DeviceView: View {
                     reload: $shouldWebViewRefresh,
                     isError: $isWebViewError,
                     isLoading: $isWebViewLoading,
+                    isDownloading: $isWebViewDownloading,
                     downloadCompleted: handleDownloadCompleted,
                     downloadFailed: showDownloadError
                 )
                 .opacity(isWebViewError ? 0 : 1)
                 .accessibilityHidden(isWebViewError)
                 .overlay(alignment: .top) {
-                    if isWebViewLoading && !isWebViewError {
+                    if (isWebViewLoading || isWebViewDownloading) && !isWebViewError {
                         IndeterminateProgressBar()
                     }
                 }
@@ -57,29 +59,10 @@ struct DeviceView: View {
             if isWebViewError {
                 DeviceErrorView(onRetry: refreshWebView)
             }
-
-            if let savedToast {
-                VStack {
-                    Spacer()
-                    Label("Saved \(savedToast.filename)", systemImage: "checkmark.circle.fill")
-                        .font(.callout.weight(.medium))
-                        .lineLimit(2)
-                        .multilineTextAlignment(.center)
-                        .adaptiveToastSurface()
-                        .padding(.horizontal)
-                        .padding(.bottom)
-                }
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-                .allowsHitTesting(false)
-                .zIndex(1) // Ensures it stays on top during transition
-                .task(id: savedToast.id) {
-                    try? await Task.sleep(for: .seconds(4))
-                    guard !Task.isCancelled else { return }
-                    withAnimation {
-                        self.savedToast = nil
-                    }
-                }
-            }
+        }
+        .overlay(alignment: .bottom) {
+            downloadStatusToast
+                .animation(.default, value: isWebViewDownloading)
         }
         .navigationTitle(device.device.displayName)
         .navigationBarTitleDisplayMode(.inline)
@@ -128,10 +111,48 @@ struct DeviceView: View {
         } message: {
             Text(downloadErrorMessage)
         }
+        .onChange(of: isWebViewDownloading) {
+            if isWebViewDownloading {
+                savedToast = nil
+            }
+        }
         .onChange(of: isExportingDownload) { presentNextDownloadPrompt() }
         .onChange(of: activeExport) { presentNextDownloadPrompt() }
         .onChange(of: isShowingDownloadError) { presentNextDownloadPrompt() }
         .toolbar { toolbar }
+    }
+
+    @ViewBuilder
+    private var downloadStatusToast: some View {
+        if isWebViewDownloading {
+            HStack(spacing: 8) {
+                ProgressView()
+                Text("Downloading…")
+            }
+            .font(.callout.weight(.medium))
+            .adaptiveToastSurface()
+            .padding(.horizontal)
+            .padding(.bottom)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .allowsHitTesting(false)
+        } else if let savedToast {
+            Label("Saved \(savedToast.filename)", systemImage: "checkmark.circle.fill")
+                .font(.callout.weight(.medium))
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
+                .adaptiveToastSurface()
+                .padding(.horizontal)
+                .padding(.bottom)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .allowsHitTesting(false)
+                .task(id: savedToast.id) {
+                    try? await Task.sleep(for: .seconds(4))
+                    guard !Task.isCancelled else { return }
+                    withAnimation {
+                        self.savedToast = nil
+                    }
+                }
+        }
     }
 
     @ToolbarContentBuilder
