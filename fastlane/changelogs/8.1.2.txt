@@ -1,0 +1,1 @@
+- Updated the WLED logo to celebrate WLED joining the Open Home Foundation. Learn more at https://www.openhomefoundation.org/blog/securing-a-bright-future-for-wled/

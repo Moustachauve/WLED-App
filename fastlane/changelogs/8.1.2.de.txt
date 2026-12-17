@@ -1,0 +1,1 @@
+- Das WLED-Logo wurde aktualisiert, um den Beitritt von WLED zur Open Home Foundation zu feiern. Mehr erfahren unter https://www.openhomefoundation.org/blog/securing-a-bright-future-for-wled/
