@@ -1,0 +1,1 @@
+- Mise à jour du logo WLED pour célébrer l'arrivée de WLED au sein de l'Open Home Foundation. Pour en savoir plus, consultez https://www.openhomefoundation.org/blog/securing-a-bright-future-for-wled/
