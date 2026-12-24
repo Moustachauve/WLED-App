@@ -1,1 +1,1 @@
-Finde, verwalte und steuere alle deine WLED-Geräte vom Android-Gerät aus
+Die offizielle App zum Finden, Steuern und Aktualisieren deiner WLED-Geräte.

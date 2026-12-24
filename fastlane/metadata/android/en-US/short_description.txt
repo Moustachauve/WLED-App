@@ -1,1 +1,1 @@
-Find, manage and control all your WLED devices from your android device
+The official app to discover, control, and update your WLED light devices.
